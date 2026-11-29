@@ -281,6 +281,19 @@
     background:transparent;color:var(--ink3);font-size:16px;line-height:1;padding:0;
   }
   .del-btn:active{background:#F6EFE7}
+  /* 품목 옆 마트 검색 칩 */
+  .mall-links{flex:0 0 auto;display:flex;gap:4px}
+  .mall-chip{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:30px;padding:0 7px;border-radius:9px;
+    border:1px solid var(--line2);background:#fff;color:var(--ink2);
+    font-size:10.5px;font-weight:800;letter-spacing:-.02em;
+    text-decoration:none;white-space:nowrap;
+  }
+  .mall-chip:active{background:#F4EFE8;border-color:var(--accent)}
+  .item.out .mall-chip{color:var(--ink3);background:#FBF7F1}
+  .shop-hint{margin:-2px 2px 9px;font-size:11px;color:var(--ink3);font-weight:600;line-height:1.5;word-break:keep-all}
+  .shop-hint b{color:var(--ink2);font-weight:800}
   .tag{
     display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;
     background:#F2EFEA;color:var(--ink3);font-size:9.5px;font-weight:800;vertical-align:1px;
@@ -531,7 +544,14 @@
   }
   .cart-btn:active{background:#446B4D}
   .cart-btn:disabled{opacity:.45}
-  .cart-hint{font-size:11px;color:var(--ink3);margin-top:6px;text-align:center}
+  .cart-mall{display:flex;gap:6px;justify-content:center;margin-top:14px}
+  .cart-mall button{
+    padding:6px 13px;border-radius:999px;border:1px solid var(--line2);
+    background:#fff;color:var(--ink3);font-size:11.5px;font-weight:800;
+  }
+  .cart-mall button.on{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+  .cart-mall + .cart-btn{margin-top:8px}
+  .cart-hint{font-size:11px;color:var(--ink3);margin-top:6px;text-align:center;word-break:keep-all}
   .toast{
     position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));z-index:80;
     transform:translateX(-50%) translateY(8px);
@@ -711,6 +731,7 @@
   <section class="panel" id="panel-shop" role="tabpanel" aria-labelledby="tab-shop">
     <div class="progress-card" id="shopProgress"></div>
     <div class="sec-title"><h2>장볼 목록</h2><span id="shopSecCount"></span></div>
+    <p class="shop-hint">품목 옆 🔍<b>이마트</b>·<b>쿠팡</b>을 누르면 그 이름으로 바로 검색해요</p>
     <div class="item-list" id="shopList"></div>
     <form class="add-form" id="shopAddForm">
       <div class="row">
@@ -718,6 +739,10 @@
         <button type="submit">추가</button>
       </div>
     </form>
+    <div class="cart-mall" id="cartMall" role="group" aria-label="장바구니 요청할 마트">
+      <button type="button" class="on" data-act="cart-mall" data-mall="emart" aria-pressed="true">이마트몰</button>
+      <button type="button" data-act="cart-mall" data-mall="coupang" aria-pressed="false">쿠팡</button>
+    </div>
     <button class="cart-btn" type="button" id="cartBtn" data-act="cart-copy">🛒 동동이에게 이마트몰 장바구니 담기 요청 복사</button>
     <p class="cart-hint" id="cartHint"></p>
     <textarea class="data-area" id="cartArea" style="display:none" aria-label="장바구니 요청 문구"></textarea>
@@ -1074,7 +1099,7 @@ window.MEAL_DASHBOARD = (function () {
   const TABS = ["meals", "inv", "shop", "ledger", "receipt"];
 
   let state = null;
-  const ui = { tab: "meals", invCat: "all", invQuery: "", favOnly: false, editing: null, planOpen: false, weekOpen: false, pasteOpen: false };
+  const ui = { tab: "meals", invCat: "all", invQuery: "", favOnly: false, editing: null, planOpen: false, weekOpen: false, pasteOpen: false, cartMall: "emart" };
 
   /* ── 작은 도우미 ─────────────────────────────────────────────────── */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -1604,6 +1629,10 @@ window.MEAL_DASHBOARD = (function () {
                 (it.note ? '<span class="item-meta" style="display:block">' + esc(it.note) + "</span>" : "") +
               "</span>" +
             "</button>" +
+            '<span class="mall-links">' +
+              '<a class="mall-chip" href="' + martSearchUrl("emart", it.name) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it.name) + ' 이마트몰에서 검색">이마트</a>' +
+              '<a class="mall-chip" href="' + martSearchUrl("coupang", it.name) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it.name) + ' 쿠팡에서 검색">쿠팡</a>' +
+            "</span>" +
             '<button class="del-btn" type="button" data-act="shop-del" data-id="' + esc(it.id) + '" aria-label="삭제">×</button>' +
           "</div>";
       }).join("");
@@ -1612,6 +1641,57 @@ window.MEAL_DASHBOARD = (function () {
     const clear = document.getElementById("shopClear");
     clear.disabled = doneN === 0;
     clear.textContent = doneN ? "구매 완료 " + doneN + "개 정리하기" : "구매 완료 항목 정리";
+    renderCartMall();
+  }
+
+  /* ── 품목명 → 검색어 ─────────────────────────────────────────────── */
+  function searchKeyword(name) {
+    let q = String(name == null ? "" : name);
+    /* 괄호 안 설명·또는 이후 대안은 검색을 방해해서 먼저 빼요 */
+    q = q.replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " ").split("또는")[0];
+    q = q.replace(/\s+/g, " ").trim();
+    return q || String(name == null ? "" : name).trim();
+  }
+  function martSearchUrl(mall, name) {
+    const q = encodeURIComponent(searchKeyword(name));
+    return mall === "coupang"
+      ? "https://www.coupang.com/np/search?q=" + q
+      : "https://emart.ssg.com/search.ssg?query=" + q;
+  }
+
+  /* ── 동동이에게 보낼 장바구니 요청(마트 선택) ──────────────────────── */
+  function mallInfo() {
+    if (ui.cartMall === "coupang") {
+      return {
+        key: "coupang", name: "쿠팡",
+        head: "쿠팡에서 이 목록 찾아줘:",
+        btn: "🛒 동동이에게 쿠팡 검색 요청 복사",
+        hint: "쿠팡에서는 찾은 상품 링크를 받아 볼 수 있어요"
+      };
+    }
+    return {
+      key: "emart", name: "이마트몰",
+      head: "이마트몰 장바구니에 담아줘:",
+      btn: "🛒 동동이에게 이마트몰 장바구니 담기 요청 복사",
+      hint: "남은 항목을 이마트몰 장바구니에 담아 드려요"
+    };
+  }
+  function renderCartMall() {
+    const m = mallInfo();
+    const wrap = document.getElementById("cartMall");
+    if (wrap && wrap.querySelectorAll) {
+      Array.prototype.forEach.call(wrap.querySelectorAll("button[data-mall]"), function (b) {
+        const on = b.getAttribute("data-mall") === m.key;
+        b.className = on ? "on" : "";
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    const btn = document.getElementById("cartBtn");
+    if (btn) btn.textContent = m.btn;
+    if (!cartHintFixed) {
+      const hint = document.getElementById("cartHint");
+      if (hint) hint.textContent = m.hint;
+    }
   }
 
   /* ── 가계부(지표·오프라인·구매내역) ───────────────────────────────── */
@@ -2356,6 +2436,7 @@ window.MEAL_DASHBOARD = (function () {
   }
   /* ── 이마트몰 장바구니 요청 복사 ─────────────────────────────────── */
   let toastTimer = null;
+  let cartHintFixed = false;
   function toast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
@@ -2369,7 +2450,7 @@ window.MEAL_DASHBOARD = (function () {
   function cartText() {
     const left = state.shop.filter(function (i) { return !i.done; });
     if (!left.length) return null;
-    return "이마트몰 장바구니에 담아줘:\n" + left.map(function (i) { return "- " + i.name; }).join("\n");
+    return mallInfo().head + "\n" + left.map(function (i) { return "- " + i.name; }).join("\n");
   }
   function copyCart() {
     const text = cartText();
@@ -2400,6 +2481,7 @@ window.MEAL_DASHBOARD = (function () {
       toast("복사됐어요! 동동이 채팅방에 붙여넣기 해주세요");
     } else {
       /* 복사 실패 시 문구를 직접 선택해 보여줌 */
+      cartHintFixed = true;
       document.getElementById("cartHint").textContent = "복사 권한이 없어요. 아래 문구를 길게 눌러 직접 복사해 주세요.";
       toast("직접 복사해 주세요 — 문구를 아래에 보여줬어요");
     }
@@ -2949,6 +3031,10 @@ window.MEAL_DASHBOARD = (function () {
     else if (act === "shop-del") { delShop(el.getAttribute("data-id")); }
     else if (act === "shop-clear") { clearDoneShop(); }
     else if (act === "cart-copy") { copyCart(); }
+    else if (act === "cart-mall") {
+      ui.cartMall = el.getAttribute("data-mall") === "coupang" ? "coupang" : "emart";
+      renderCartMall();
+    }
     else if (act === "order-del") { deleteOrder(el.getAttribute("data-id")); }
     else if (act === "import-file") { document.getElementById("importFile").click(); }
     else if (act === "export-json") { doExport(); }
