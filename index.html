@@ -3339,6 +3339,8 @@ window.MEAL_DASHBOARD = (function () {
     messagingSenderId: "220041963797",
     appId: "1:220041963797:web:6bad0ae8af029ededba11c"
   };
+  /* 이 화면이 쓰는 계정 기록 칸 — 공유용 템플릿은 'template' 을 써서 서로 섞이지 않아요 */
+  const CLOUD_SLOT = "app";
 
   const cloud = {
     auth: null, db: null, user: null, ref: null, unsub: null,
@@ -3382,6 +3384,12 @@ window.MEAL_DASHBOARD = (function () {
       purgedValue: Number(st.purgedValue) || 0,
       savedAt: st.savedAt || ""
     };
+  }
+  /* 화면만 바뀌었는지(탭 이동 등) 가리는 값 — 저장 시각은 빼고 비교해요 */
+  function cloudSig(st) {
+    const d = cloudDataOf(st);
+    delete d.savedAt;
+    return JSON.stringify(d);
   }
   function cloudStatusText() {
     if (cloud.status === "loading") return "⏳ 기록 불러오는 중";
@@ -3647,7 +3655,7 @@ window.MEAL_DASHBOARD = (function () {
 
   function cloudQueue() {
     if (!cloud.user || !cloud.ref || cloud.applying) return;
-    const j = JSON.stringify(cloudDataOf(state));
+    const j = cloudSig(state);
     if (j === cloud.lastJson) return;
     if (cloud.timer) clearTimeout(cloud.timer);
     if (cloud.status !== "saving") cloud.status = "saving";
@@ -3661,8 +3669,7 @@ window.MEAL_DASHBOARD = (function () {
   function cloudPush() {
     if (!cloud.user || !cloud.ref) return;
     const data = cloudDataOf(state);
-    const j = JSON.stringify(data);
-    cloud.lastJson = j;
+    cloud.lastJson = cloudSig(state);
     const payload = {
       app: "meal-dashboard",
       savedBy: cloud.user.email || "",
@@ -3690,8 +3697,8 @@ window.MEAL_DASHBOARD = (function () {
     let next;
     try { next = sanitizeState(d); } catch (e) { return false; }
     next.tab = TABS.indexOf(state.tab) >= 0 ? state.tab : "meals";
-    const before = JSON.stringify(cloudDataOf(state));
-    const after = JSON.stringify(cloudDataOf(next));
+    const before = cloudSig(state);
+    const after = cloudSig(next);
     if (before === after) { cloud.lastJson = after; return false; }
     cloud.applying = true;
     try {
@@ -3723,7 +3730,7 @@ window.MEAL_DASHBOARD = (function () {
     cloud.lastJson = "";
     cloud.lastAt = null;
     try {
-      cloud.ref = cloud.db.collection("users").doc(user.uid).collection("app").doc("state");
+      cloud.ref = cloud.db.collection("users").doc(user.uid).collection(CLOUD_SLOT).doc("state");
     } catch (e) {
       cloud.status = "error";
       cloudRender();
