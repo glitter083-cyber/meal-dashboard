@@ -433,6 +433,66 @@
   .data-status{font-size:12px;font-weight:700;margin-top:8px;min-height:17px}
   .data-status.ok{color:var(--green)}
   .data-status.err{color:#B3402F}
+
+  /* ── ☁️ 클라우드 동기화 ────────────────────────────────────────────── */
+  .syncbar{max-width:560px;margin:0 auto;padding:0 14px 8px;display:flex;align-items:center;gap:7px}
+  .syncbar[hidden]{display:none}
+  .sync-login{
+    flex:1 1 auto;display:flex;align-items:center;gap:8px;
+    padding:8px 13px;border-radius:999px;
+    border:1px dashed rgba(196,103,63,.42);background:rgba(255,251,246,.94);
+    color:#A6542F;font-size:12.5px;font-weight:800;letter-spacing:-.01em;text-align:left;
+  }
+  .sync-login:active{background:#FBEDE3}
+  .sync-login small{font-size:11px;font-weight:600;color:#B08363}
+  .sync-status{
+    flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;
+    padding:7px 12px;border-radius:999px;
+    background:var(--green-soft);border:1px solid #D2E2D3;
+    font-size:11.5px;font-weight:800;color:#3C6344;
+  }
+  .sync-state{flex:0 0 auto}
+  .sync-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#5F7D65}
+  .sync-out{
+    flex:0 0 auto;padding:7px 11px;border-radius:999px;border:1px solid var(--line2);
+    background:#fff;color:var(--ink2);font-size:11.5px;font-weight:700;
+  }
+  .sync-out:active{background:#F8F1E8}
+  .sync-modes{display:flex;gap:6px;margin-top:14px;padding:4px;background:#F6EEE4;border-radius:999px}
+  .sync-mode{
+    flex:1 1 0;padding:9px 6px;border-radius:999px;border:0;background:transparent;
+    color:var(--ink2);font-size:13px;font-weight:800;
+  }
+  .sync-mode.on{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(74,54,39,.10)}
+  .sync-field{display:block;margin-top:12px}
+  .sync-field span{display:block;font-size:11.5px;font-weight:700;color:var(--ink3);margin-bottom:6px}
+  .sync-field input{
+    width:100%;padding:12px;border-radius:12px;border:1px solid var(--line2);
+    background:#fff;font-size:15px;font-weight:600;color:var(--ink);
+  }
+  .sync-field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(196,103,63,.12)}
+  .sync-submit{margin-top:14px}
+  .sync-hint{font-size:11px;line-height:1.55;color:var(--ink3);margin-top:8px;text-align:center;word-break:keep-all}
+  .sync-hint b{color:var(--accent)}
+  .sync-or{display:flex;align-items:center;gap:10px;margin:14px 0 12px;color:var(--ink3);font-size:11px;font-weight:700}
+  .sync-or::before,.sync-or::after{content:"";flex:1 1 auto;height:1px;background:var(--line)}
+  .sync-google{
+    width:100%;padding:13px;border-radius:14px;border:1px solid var(--line2);background:#fff;
+    font-size:14px;font-weight:800;color:var(--ink);
+    display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .sync-google:active{background:#F8F1E8}
+  .sync-g{
+    width:19px;height:19px;border-radius:50%;background:#fff;
+    display:grid;place-items:center;font-size:12px;font-weight:900;color:#4285F4;
+    box-shadow:inset 0 0 0 1px var(--line2);
+  }
+  .sync-me{margin-top:12px;padding:12px 13px;border-radius:14px;background:#F8F1E8;border:1px solid var(--line)}
+  .sync-me-name{font-size:14px;font-weight:800;color:var(--ink)}
+  .sync-me-sub{font-size:12px;color:var(--ink2);margin-top:2px;word-break:break-all}
+  .sync-me-state{margin-top:8px;font-size:12.5px;font-weight:800;color:#3C6344}
+  .sync-me-last{font-size:11px;color:var(--ink3);margin-top:3px}
+  .sync-card .plan-note{text-align:center}
   .btn-row{display:flex;gap:8px;margin-top:10px}
   .btn-row .wide-ghost{margin-top:0;width:auto;flex:1 1 0}
   .btn-solid{
@@ -705,6 +765,7 @@
       <span aria-hidden="true">↺</span> 초기화
     </button>
   </div>
+  <div class="syncbar" id="syncBar"></div>
 </header>
 
 <main>
@@ -915,6 +976,66 @@
   </div>
 </div>
 
+<!-- ☁️ 클라우드 동기화 (로그인) 시트 -->
+<div class="plan-overlay" id="syncOverlay" aria-hidden="true">
+  <div class="plan-backdrop" data-act="sync-close"></div>
+  <div class="plan-card sync-card" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <div class="plan-grip"></div>
+    <p class="plan-title" id="syncTitle">☁️ 클라우드 동기화</p>
+
+    <div id="syncSignedOut">
+      <p class="plan-sub">
+        로그인하면 <b>사파리 · 홈 화면 앱 · 가족 다른 기기</b>에서도 똑같은 식단과 장보기 기록을 이어서 볼 수 있어요.
+        로그인하지 않아도 지금처럼 이 폰에만 저장해서 그대로 쓸 수 있어요.
+      </p>
+      <div class="sync-modes" role="group" aria-label="로그인 또는 새로 가입">
+        <button class="sync-mode on" type="button" id="syncModeLogin" data-act="sync-mode" data-mode="login">로그인</button>
+        <button class="sync-mode" type="button" id="syncModeSignup" data-act="sync-mode" data-mode="signup">새로 가입</button>
+      </div>
+      <label class="sync-field">
+        <span>이메일</span>
+        <input type="email" id="syncEmail" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="예: hong@example.com">
+      </label>
+      <label class="sync-field">
+        <span>비밀번호</span>
+        <input type="password" id="syncPassword" autocomplete="current-password" placeholder="6자 이상">
+      </label>
+      <button class="plan-primary sync-submit" type="button" id="syncSubmit" data-act="sync-email">로그인</button>
+      <p class="sync-hint" id="syncHint"></p>
+      <div class="sync-or"><span>또는</span></div>
+      <button class="sync-google" type="button" id="syncGoogle" data-act="sync-google">
+        <span class="sync-g" aria-hidden="true">G</span> Google로 계속하기
+      </button>
+      <p class="data-status" id="syncStatus" role="status"></p>
+      <div class="plan-actions">
+        <button class="plan-cancel" type="button" data-act="sync-close">닫기</button>
+      </div>
+      <p class="plan-note">
+        계정에는 이번 주 식단·냉장고 재고·장볼 목록·구매내역만 저장돼요.
+        가족끼리 한 계정을 함께 써도 되고, 각자 계정을 써도 서로 섞이지 않아요.
+      </p>
+    </div>
+
+    <div id="syncSignedIn" hidden>
+      <p class="plan-sub">
+        다른 기기에서 바꾼 내용이 이 화면에도 바로 나타나고, 이 폰에서 고친 내용도 계정에 저장돼요.
+      </p>
+      <div class="sync-me">
+        <p class="sync-me-name" id="syncMeName"></p>
+        <p class="sync-me-sub" id="syncMeSub"></p>
+        <p class="sync-me-state" id="syncStateLine"></p>
+        <p class="sync-me-last" id="syncLast"></p>
+      </div>
+      <p class="data-status" id="syncAccStatus" role="status"></p>
+      <div class="plan-actions">
+        <button class="plan-secondary" type="button" data-act="sync-close">닫기</button>
+        <button class="plan-cancel" type="button" data-act="sync-logout">로그아웃</button>
+      </div>
+      <p class="plan-note">로그아웃해도 이 폰에 저장된 기록은 그대로 남아 있어요.</p>
+    </div>
+  </div>
+</div>
+
 <nav class="tabbar" role="tablist" aria-label="주요 화면">
   <button type="button" role="tab" id="tab-meals" data-act="tab" data-tab="meals" aria-selected="true">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v6a2.2 2.2 0 0 0 2.2 2.2H9.5V3M8.3 11.2V21"/><path d="M16.6 3c-1.5 1.6-2.1 3.2-2.1 5.1 0 1.6.7 2.6 2.1 2.6V3ZM16.6 10.7V21"/></svg>
@@ -937,6 +1058,11 @@
     <span>장보기 요약</span>
   </button>
 </nav>
+
+<!-- ☁️ 클라우드 동기화 (로그인·실시간 저장) — 인터넷이 없으면 이 줄은 그냥 건너뛰고 화면은 그대로 동작해요 -->
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
 /* ============================================================================
@@ -1031,7 +1157,7 @@ window.MEAL_DASHBOARD = (function () {
   const TABS = ["meals", "inv", "shop", "ledger", "receipt"];
 
   let state = null;
-  const ui = { tab: "meals", invCat: "all", invQuery: "", favOnly: false, editing: null, planOpen: false, weekOpen: false, pasteOpen: false, cartMall: "emart" };
+  const ui = { tab: "meals", invCat: "all", invQuery: "", favOnly: false, editing: null, planOpen: false, weekOpen: false, pasteOpen: false, syncOpen: false, cartMall: "emart" };
 
   /* ── 작은 도우미 ─────────────────────────────────────────────────── */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -1110,36 +1236,44 @@ window.MEAL_DASHBOARD = (function () {
       weekStart: firstPlanDate(), blankMenus: false, purged: [], purgedValue: 0
     };
   }
+  function sanitizeState(saved) {
+    if (!saved || saved.version !== INITIAL_DATA.version) return defaultState();
+    const def = defaultState();
+    return {
+      version: INITIAL_DATA.version,
+      tab: saved.tab || "meals",
+      meals: saved.meals || {},
+      mealEdits: (saved.mealEdits && typeof saved.mealEdits === "object") ? saved.mealEdits : {},
+      out: saved.out || {},
+      custom: Array.isArray(saved.custom) ? saved.custom : [],
+      shop: Array.isArray(saved.shop) ? saved.shop : def.shop,
+      favs: Array.isArray(saved.favs) ? saved.favs : def.favs,
+      offline: Array.isArray(saved.offline) ? saved.offline : [],
+      importedOrders: Array.isArray(saved.importedOrders) ? saved.importedOrders : [],
+      baseline: saved.baseline || null,
+      weekStart: isISODate(saved.weekStart) ? saved.weekStart : def.weekStart,
+      blankMenus: !!saved.blankMenus,
+      purged: Array.isArray(saved.purged) ? saved.purged : [],
+      purgedValue: Number(saved.purgedValue) || 0,
+      savedAt: typeof saved.savedAt === "string" ? saved.savedAt : ""
+    };
+  }
   function loadState() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const saved = JSON.parse(raw);
-      if (!saved || saved.version !== INITIAL_DATA.version) return defaultState();
-      const def = defaultState();
-      return {
-        version: INITIAL_DATA.version,
-        tab: saved.tab || "meals",
-        meals: saved.meals || {},
-        mealEdits: (saved.mealEdits && typeof saved.mealEdits === "object") ? saved.mealEdits : {},
-        out: saved.out || {},
-        custom: Array.isArray(saved.custom) ? saved.custom : [],
-        shop: Array.isArray(saved.shop) ? saved.shop : def.shop,
-        favs: Array.isArray(saved.favs) ? saved.favs : def.favs,
-        offline: Array.isArray(saved.offline) ? saved.offline : [],
-        importedOrders: Array.isArray(saved.importedOrders) ? saved.importedOrders : [],
-        baseline: saved.baseline || null,
-        weekStart: isISODate(saved.weekStart) ? saved.weekStart : def.weekStart,
-        blankMenus: !!saved.blankMenus,
-        purged: Array.isArray(saved.purged) ? saved.purged : [],
-        purgedValue: Number(saved.purgedValue) || 0
-      };
+      return sanitizeState(JSON.parse(raw));
     } catch (e) {
       return defaultState();
     }
   }
-  function saveState() {
+  function saveState(opts) {
+    const quiet = !!(opts && opts.quiet);
+    /* 마지막으로 저장된 시각 — 계정과 이 폰 중 어느 쪽이 더 최근인지 가릴 때 써요 */
+    if (!quiet) state.savedAt = new Date().toISOString();
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 시 무시 */ }
+    /* 로그인해 있으면 계정에도 맞춰 둬요 (quiet 은 계정에서 받은 기록을 그대로 저장할 때) */
+    if (!quiet) cloudQueue();
   }
 
   /* ── 유효 데이터(기본 판 + 사용자 데이터) ─────────────────────────── */
@@ -1777,6 +1911,7 @@ window.MEAL_DASHBOARD = (function () {
   function cancelMealEdit() {
     ui.editing = null;
     renderMeals();
+    cloudFlushPending();
   }
   function saveMealEdit(key) {
     const tEl = document.getElementById("meEditText");
@@ -1796,6 +1931,7 @@ window.MEAL_DASHBOARD = (function () {
     ui.editing = null;
     saveState();
     renderMeals();
+    cloudFlushPending();
     toast("식단을 저장했어요");
     return true;
   }
@@ -2989,6 +3125,12 @@ window.MEAL_DASHBOARD = (function () {
       startNewWeek(act.replace("week-", ""), inp ? inp.value : "");
     }
     else if (act === "inv-purge") { purgeDepleted(); }
+    else if (act === "sync-open") { cloudOpen(); }
+    else if (act === "sync-close") { cloudClose(); }
+    else if (act === "sync-mode") { cloudSetForm(el.getAttribute("data-mode")); }
+    else if (act === "sync-email") { cloudSignInEmail(); }
+    else if (act === "sync-google") { cloudGoogle(); }
+    else if (act === "sync-logout") { cloudLogout(); }
     else if (act === "reset") { resetAll(); }
   }
 
@@ -3003,6 +3145,7 @@ window.MEAL_DASHBOARD = (function () {
       if (ui.planOpen) closePlanSheet();
       if (ui.weekOpen) closeWeekSheet();
       if (ui.pasteOpen) closePasteSheet();
+      if (ui.syncOpen) cloudClose();
     });
 
     const search = document.getElementById("invSearch");
@@ -3094,6 +3237,523 @@ window.MEAL_DASHBOARD = (function () {
     }
 
     renderAll();
+    cloudBoot();
+  }
+
+  /* ══ ☁️ 클라우드 동기화 ═══════════════════════════════════════════════
+     계정마다 'users/{uid}/app/state' 한 곳에 이번 주 식단·냉장고 재고·
+     장볼 목록·구매내역을 모아 두고, 한쪽이 바뀌면 다른 쪽에 바로 맞춰 줍니다.
+     로그인하지 않으면 지금처럼 이 폰(localStorage)에만 저장돼요. */
+  const CLOUD_CONFIG = {
+    apiKey: "AIzaSyBHYls4eUzzBmLW9RHwIzrpxXYsIHCkRy0",
+    authDomain: "meal-dashboard-92153.firebaseapp.com",
+    projectId: "meal-dashboard-92153",
+    storageBucket: "meal-dashboard-92153.firebasestorage.app",
+    messagingSenderId: "220041963797",
+    appId: "1:220041963797:web:6bad0ae8af029ededba11c"
+  };
+
+  const cloud = {
+    auth: null, db: null, user: null, ref: null, unsub: null,
+    status: "off",              /* off · loading · saving · live · error */
+    errorText: "",
+    applying: false, timer: null, rev: 0, lastJson: "", lastAt: null,
+    firstDone: false, serverSeen: false, pending: null,
+    form: "login", busy: false, booted: false
+  };
+
+  function cloudId(id) { return document.getElementById(id); }
+  function cloudName() {
+    if (!cloud.user) return "";
+    return cloud.user.displayName || cloud.user.email || "내 계정";
+  }
+  function cloudClockLabel(d) {
+    if (!d) return "";
+    let h = d.getHours();
+    const m = d.getMinutes();
+    const ap = h < 12 ? "오전" : "오후";
+    h = h % 12;
+    if (!h) h = 12;
+    return ap + " " + h + ":" + pad2(m);
+  }
+  /* 계정에 보관할 내용 — 화면 위치(tab)는 기기마다 달라서 빼요 */
+  function cloudDataOf(st) {
+    return {
+      version: st.version,
+      meals: st.meals || {},
+      mealEdits: st.mealEdits || {},
+      out: st.out || {},
+      custom: st.custom || [],
+      shop: st.shop || [],
+      favs: st.favs || [],
+      offline: st.offline || [],
+      importedOrders: st.importedOrders || [],
+      baseline: st.baseline || null,
+      weekStart: st.weekStart || "",
+      blankMenus: !!st.blankMenus,
+      purged: st.purged || [],
+      purgedValue: Number(st.purgedValue) || 0,
+      savedAt: st.savedAt || ""
+    };
+  }
+  function cloudStatusText() {
+    if (cloud.status === "loading") return "⏳ 기록 불러오는 중";
+    if (cloud.status === "saving") return "🟡 저장하는 중";
+    if (cloud.status === "error") return "⚠️ 잠시 저장하지 못했어요";
+    return "🟢 실시간 동기화 중";
+  }
+
+  /* ── 화면(상단 띠 · 시트) ────────────────────────────────────────── */
+  function cloudRender() {
+    const bar = cloudId("syncBar");
+    if (bar) {
+      if (cloud.user) {
+        bar.innerHTML =
+          '<div class="sync-status" role="status">' +
+            '<span class="sync-state">' + esc(cloudStatusText()) + "</span>" +
+            '<span class="sync-who">' + esc(cloudName()) + "</span>" +
+          "</div>" +
+          '<button class="sync-out" type="button" data-act="sync-logout">로그아웃</button>';
+      } else {
+        bar.innerHTML =
+          '<button class="sync-login" type="button" data-act="sync-open">' +
+            '<span aria-hidden="true">☁️</span>' +
+            '<span>동기화 로그인<small> · 폰과 홈 화면 앱을 이어서</small></span>' +
+          "</button>";
+      }
+      bar.hidden = false;
+    }
+    cloudRenderSheet();
+  }
+
+  function cloudRenderSheet() {
+    const out = cloudId("syncSignedOut");
+    const inn = cloudId("syncSignedIn");
+    if (!out || !inn) return;
+    const signed = !!cloud.user;
+    out.hidden = signed;
+    inn.hidden = !signed;
+
+    const m1 = cloudId("syncModeLogin");
+    const m2 = cloudId("syncModeSignup");
+    if (m1) m1.className = "sync-mode" + (cloud.form === "signup" ? "" : " on");
+    if (m2) m2.className = "sync-mode" + (cloud.form === "signup" ? " on" : "");
+    const submit = cloudId("syncSubmit");
+    if (submit) {
+      submit.textContent = cloud.form === "signup" ? "가입하고 동기화 시작" : "로그인";
+      submit.disabled = !!cloud.busy;
+    }
+    const pw = cloudId("syncPassword");
+    if (pw) pw.setAttribute("autocomplete", cloud.form === "signup" ? "new-password" : "current-password");
+    const hint = cloudId("syncHint");
+    if (hint) {
+      hint.innerHTML = cloud.form === "signup"
+        ? "비밀번호는 <b>6자 이상</b>으로 정해 주세요 · 가족끼리 한 계정을 함께 써도 돼요"
+        : "가족끼리 <b>한 계정</b>으로 함께 쓰면 편해요 · 처음이면 ‘새로 가입’을 눌러 주세요";
+    }
+
+    if (signed) {
+      const name = cloudId("syncMeName");
+      const sub = cloudId("syncMeSub");
+      const stLine = cloudId("syncStateLine");
+      const last = cloudId("syncLast");
+      if (name) name.textContent = cloudName();
+      if (sub) sub.textContent = cloud.user.email || "";
+      if (stLine) stLine.textContent = cloudStatusText();
+      if (last) last.textContent = cloud.lastAt ? "마지막으로 맞춘 때 " + cloudClockLabel(cloud.lastAt) : "";
+      const acc = cloudId("syncAccStatus");
+      if (acc) {
+        acc.textContent = cloud.errorText || "";
+        acc.className = "data-status " + (cloud.errorText ? "err" : "");
+      }
+    }
+  }
+
+  function cloudSay(msg, bad) {
+    const id = cloud.user ? "syncAccStatus" : "syncStatus";
+    const el = cloudId(id);
+    if (el) {
+      el.textContent = msg || "";
+      el.className = "data-status " + (bad ? "err" : "");
+    }
+    if (bad) cloud.errorText = msg || "";
+  }
+
+  function cloudOpen() {
+    const ov = cloudId("syncOverlay");
+    cloudRender();
+    if (!ov) return;
+    ui.syncOpen = true;
+    ov.classList.add("on");
+    ov.setAttribute("aria-hidden", "false");
+  }
+  function cloudClose() {
+    const ov = cloudId("syncOverlay");
+    ui.syncOpen = false;
+    if (ov) {
+      ov.classList.remove("on");
+      ov.setAttribute("aria-hidden", "true");
+    }
+    cloud.errorText = "";
+    const s = cloudId("syncStatus");
+    if (s) { s.textContent = ""; s.className = "data-status"; }
+    const a = cloudId("syncAccStatus");
+    if (a) { a.textContent = ""; a.className = "data-status"; }
+  }
+  function cloudSetForm(mode) {
+    cloud.form = mode === "signup" ? "signup" : "login";
+    cloudSay("", false);
+    cloudRenderSheet();
+  }
+
+  /* ── 알아듣기 쉬운 안내말 ────────────────────────────────────────── */
+  function cloudErrorText(code) {
+    switch (code) {
+      case "auth/invalid-email": return "이메일 주소를 다시 확인해 주세요.";
+      case "auth/missing-email": return "이메일을 입력해 주세요.";
+      case "auth/user-not-found": return "이 이메일로 가입된 계정이 없어요. ‘새로 가입’으로 만들거나 이메일을 다시 확인해 주세요.";
+      case "auth/wrong-password": return "비밀번호가 맞지 않아요. 다시 입력해 주세요.";
+      case "auth/invalid-credential":
+      case "auth/invalid-login-credentials": return "이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.";
+      case "auth/email-already-in-use": return "이미 가입된 이메일이에요. ‘로그인’으로 바꿔서 들어와 주세요.";
+      case "auth/weak-password": return "비밀번호는 6자 이상으로 정해 주세요.";
+      case "auth/too-many-requests": return "시도가 너무 많았어요. 잠시 뒤에 다시 해 주세요.";
+      case "auth/network-request-failed": return "인터넷 연결을 확인해 주세요.";
+      case "auth/popup-closed-by-user": return "로그인 창을 닫아서 취소됐어요. 다시 시도해 주세요.";
+      case "auth/popup-blocked": return "로그인 창이 막혔어요. 한 번 더 눌러 주세요.";
+      case "auth/cancelled-popup-request": return "";
+      case "auth/unauthorized-domain": return "이 주소에서는 Google 로그인이 아직 열려 있지 않아요. 이메일로 로그인해 주세요.";
+      case "auth/operation-not-supported-in-this-environment": return "이 화면에서는 Google 로그인 창이 열리지 않아요. 이메일로 로그인해 주세요.";
+      case "auth/account-exists-with-different-credential": return "이 이메일은 다른 방법으로 가입돼 있어요. 이메일·비밀번호로 로그인해 주세요.";
+      case "permission-denied": return "계정 기록에 접근하지 못했어요. 로그아웃했다가 다시 로그인해 주세요.";
+      case "unavailable": return "인터넷이 잠시 불안정해요. 연결되면 다시 맞출게요.";
+      default: return "지금은 연결하지 못했어요. 잠시 뒤에 다시 해 보시고, 계속 안 되면 알려 주세요.";
+    }
+  }
+  function cloudShowError(err) {
+    const code = (err && err.code) || "";
+    const msg = cloudErrorText(code);
+    cloud.busy = false;
+    if (msg) cloudSay(msg, true);
+    else cloudRenderSheet();
+    return msg;
+  }
+
+  /* ── 로그인 방법 ────────────────────────────────────────────────── */
+  function cloudSignInEmail() {
+    if (cloud.busy) return;
+    if (!cloud.auth) {
+      cloudSay("동기화를 준비하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.", true);
+      return;
+    }
+    const emEl = cloudId("syncEmail");
+    const pwEl = cloudId("syncPassword");
+    const em = ((emEl && emEl.value) || "").trim();
+    const pw = (pwEl && pwEl.value) || "";
+    if (!em) {
+      cloudSay("이메일을 입력해 주세요.", true);
+      if (emEl) emEl.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      cloudSay("이메일 주소를 다시 확인해 주세요. 예: hong@example.com", true);
+      if (emEl) emEl.focus();
+      return;
+    }
+    if (!pw) {
+      cloudSay("비밀번호를 입력해 주세요.", true);
+      if (pwEl) pwEl.focus();
+      return;
+    }
+    if (cloud.form === "signup" && pw.length < 6) {
+      cloudSay("비밀번호는 6자 이상으로 정해 주세요.", true);
+      if (pwEl) pwEl.focus();
+      return;
+    }
+    if (cloud.form === "login" && pw.length < 6) {
+      cloudSay("비밀번호가 맞지 않아요. 다시 확인해 주세요.", true);
+      if (pwEl) pwEl.focus();
+      return;
+    }
+    cloud.busy = true;
+    cloudSay(cloud.form === "signup" ? "가입하는 중이에요…" : "로그인하는 중이에요…", false);
+    cloudRenderSheet();
+    const job = cloud.form === "signup"
+      ? cloud.auth.createUserWithEmailAndPassword(em, pw)
+      : cloud.auth.signInWithEmailAndPassword(em, pw);
+    job.then(function () {
+      cloud.busy = false;
+      if (pwEl) pwEl.value = "";
+      const done = cloud.form === "signup" ? "가입하고 동기화를 켰어요" : "동기화를 켰어요";
+      cloud.form = "login";
+      cloudClose();
+      toast("☁️ " + done + " · 다른 기기에서도 이어서 볼 수 있어요");
+    }).catch(function (err) {
+      cloudShowError(err);
+    });
+  }
+
+  function cloudStandalone() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    } catch (e) {
+      return false;
+    }
+  }
+  function cloudGoogle() {
+    if (cloud.busy) return;
+    if (!cloud.auth) {
+      cloudSay("동기화를 준비하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.", true);
+      return;
+    }
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    cloud.busy = true;
+    cloudSay("Google 로그인 창을 여는 중이에요…", false);
+    cloudRenderSheet();
+    const viaRedirect = function () {
+      cloud.auth.signInWithRedirect(provider).catch(function (err) {
+        cloudShowError(err);
+        if ((err && err.code) === "auth/operation-not-supported-in-this-environment") {
+          cloudSay("홈 화면 앱에서는 Google 로그인 창이 열리지 않을 수 있어요. 이메일로 로그인해 주세요.", true);
+        }
+      });
+    };
+    if (cloudStandalone()) {
+      viaRedirect();
+      return;
+    }
+    cloud.auth.signInWithPopup(provider).then(function () {
+      cloud.busy = false;
+      cloudClose();
+      toast("☁️ 동기화를 켰어요 · 다른 기기에서도 이어서 볼 수 있어요");
+    }).catch(function (err) {
+      const code = (err && err.code) || "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment" || code === "auth/cancelled-popup-request") {
+        viaRedirect();
+        return;
+      }
+      cloudShowError(err);
+    });
+  }
+  function cloudLogout() {
+    if (!cloud.auth || !cloud.user) {
+      cloudClose();
+      return;
+    }
+    cloud.auth.signOut().then(function () {
+      cloudClose();
+      toast("로그아웃했어요 · 이 폰에 저장된 기록은 그대로예요");
+    }).catch(function (err) {
+      cloudShowError(err);
+    });
+  }
+
+  /* ── 계정과 주고받기 ────────────────────────────────────────────── */
+  function cloudStop() {
+    if (cloud.unsub) {
+      try { cloud.unsub(); } catch (e) { /* 이미 끊김 */ }
+    }
+    cloud.unsub = null;
+    cloud.ref = null;
+  }
+
+  function cloudQueue() {
+    if (!cloud.user || !cloud.ref || cloud.applying) return;
+    const j = JSON.stringify(cloudDataOf(state));
+    if (j === cloud.lastJson) return;
+    if (cloud.timer) clearTimeout(cloud.timer);
+    if (cloud.status !== "saving") cloud.status = "saving";
+    cloudRender();
+    cloud.timer = setTimeout(function () {
+      cloud.timer = null;
+      cloudPush();
+    }, 600);
+  }
+
+  function cloudPush() {
+    if (!cloud.user || !cloud.ref) return;
+    const data = cloudDataOf(state);
+    const j = JSON.stringify(data);
+    cloud.lastJson = j;
+    const payload = {
+      app: "meal-dashboard",
+      savedBy: cloud.user.email || "",
+      rev: ++cloud.rev,
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+      data: data
+    };
+    cloud.ref.set(payload, { merge: true }).then(function () {
+      cloud.lastAt = new Date();
+      cloud.errorText = "";
+      if (!cloud.timer) cloud.status = "live";
+      cloudRender();
+    }).catch(function (err) {
+      cloud.lastJson = "";
+      cloud.status = "error";
+      cloud.errorText = cloudErrorText((err && err.code) || "");
+      cloudRender();
+    });
+  }
+
+  /* 계정에서 받은 기록을 이 화면에 반영 (수정 중인 칸이 있으면 그 뒤에) */
+  function cloudApply(d) {
+    if (!d || typeof d !== "object") return false;
+    if (ui.editing) { cloud.pending = d; return false; }
+    let next;
+    try { next = sanitizeState(d); } catch (e) { return false; }
+    next.tab = TABS.indexOf(state.tab) >= 0 ? state.tab : "meals";
+    const before = JSON.stringify(cloudDataOf(state));
+    const after = JSON.stringify(cloudDataOf(next));
+    if (before === after) { cloud.lastJson = after; return false; }
+    cloud.applying = true;
+    try {
+      state = next;
+      saveState({ quiet: true });
+      renderAll();
+    } finally {
+      cloud.applying = false;
+    }
+    cloud.lastJson = after;
+    cloud.lastAt = new Date();
+    return true;
+  }
+  function cloudFlushPending() {
+    if (!cloud.pending) return;
+    const d = cloud.pending;
+    cloud.pending = null;
+    if (cloudApply(d)) toast("☁️ 다른 기기에서 바뀐 내용을 불러왔어요");
+  }
+
+  function cloudWatch(user) {
+    cloudStop();
+    cloud.user = user;
+    cloud.firstDone = false;
+    cloud.serverSeen = false;
+    cloud.pending = null;
+    cloud.errorText = "";
+    cloud.rev = 0;
+    cloud.lastJson = "";
+    cloud.lastAt = null;
+    try {
+      cloud.ref = cloud.db.collection("users").doc(user.uid).collection("app").doc("state");
+    } catch (e) {
+      cloud.status = "error";
+      cloudRender();
+      return;
+    }
+    cloud.status = "loading";
+    cloudRender();
+    cloud.unsub = cloud.ref.onSnapshot(function (snap) {
+      const meta = snap.metadata || {};
+      if (meta.hasPendingWrites) {
+        if (cloud.status !== "saving") { cloud.status = "saving"; cloudRender(); }
+        return;
+      }
+      if (meta.fromCache && !cloud.serverSeen) {
+        /* 아직 서버에서 확인받기 전 — 화면에 있던 기록을 먼저 덮어쓰지 않아요 */
+        if (cloud.status !== "loading") { cloud.status = "loading"; cloudRender(); }
+        return;
+      }
+      if (!meta.fromCache) cloud.serverSeen = true;
+
+      const hasDoc = typeof snap.exists === "function" ? snap.exists() : !!snap.exists;
+      const raw = hasDoc ? (snap.data() || {}) : null;
+      const d = raw && raw.data ? raw.data : null;
+
+      if (!raw || !d) {
+        /* 계정이 비어 있어요 — 지금 이 폰의 기록을 계정에 올려요 */
+        if (!cloud.firstDone) {
+          cloud.firstDone = true;
+          cloudPush();
+        } else {
+          cloud.status = "live";
+          cloudRender();
+        }
+        return;
+      }
+      if (raw.rev != null && raw.rev === cloud.rev) {
+        /* 방금 이 화면에서 보낸 내용이에요 */
+        cloud.status = "live";
+        cloudRender();
+        return;
+      }
+      if (!cloud.firstDone) {
+        cloud.firstDone = true;
+        const localT = Date.parse(state.savedAt || "") || 0;
+        const remoteT = Date.parse(d.savedAt || "") || 0;
+        if (localT > remoteT + 3000) {
+          /* 이 폰에 더 최근 기록이 있어요 — 계정 쪽을 이 폰 기록으로 맞춰요 */
+          cloudPush();
+          toast("☁️ 이 폰 기록이 더 최근이라 계정에 올렸어요");
+          return;
+        }
+        const changed = cloudApply(d);
+        cloud.status = "live";
+        cloudRender();
+        if (changed) toast("☁️ 계정에 저장된 기록을 불러왔어요");
+        return;
+      }
+      const changed = cloudApply(d);
+      cloud.status = "live";
+      cloudRender();
+      if (changed) toast("☁️ 다른 기기에서 바뀐 내용을 불러왔어요");
+    }, function (err) {
+      cloud.status = "error";
+      cloud.errorText = cloudErrorText((err && err.code) || "");
+      cloudRender();
+    });
+  }
+
+  /* 이메일 칸에서 Enter 를 누르면 바로 로그인 */
+  function cloudKeys() {
+    const go = function (e) {
+      if (!e || e.key !== "Enter") return;
+      if (e.preventDefault) e.preventDefault();
+      cloudSignInEmail();
+    };
+    const em = cloudId("syncEmail");
+    const pw = cloudId("syncPassword");
+    if (em) em.addEventListener("keydown", go);
+    if (pw) pw.addEventListener("keydown", go);
+  }
+
+  function cloudBoot() {
+    if (cloud.booted) return;
+    cloud.booted = true;
+    cloudKeys();
+    cloudRender();
+    if (typeof window.firebase === "undefined" || !window.firebase.initializeApp) return;
+    try {
+      if (!window.firebase.apps || !window.firebase.apps.length) window.firebase.initializeApp(CLOUD_CONFIG);
+      cloud.auth = window.firebase.auth();
+      cloud.db = window.firebase.firestore();
+      try { cloud.db.settings({ ignoreUndefinedProperties: true }); } catch (e1) { /* 이미 설정됨 */ }
+      try {
+        cloud.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch(function () { /* 저장 못 해도 로그인은 돼요 */ });
+      } catch (e2) { /* 무시 */ }
+      cloud.auth.onAuthStateChanged(function (user) {
+        if (user) {
+          cloudWatch(user);
+        } else {
+          cloudStop();
+          cloud.user = null;
+          cloud.status = "off";
+          cloud.errorText = "";
+          cloudRender();
+        }
+      });
+      /* Google 로그인을 다른 화면으로 다녀왔다면 결과를 확인해요 */
+      try {
+        cloud.auth.getRedirectResult().catch(function (err) {
+          const code = (err && err.code) || "";
+          if (code && code !== "auth/no-auth-event" && code !== "auth/cancelled-popup-request") cloudShowError(err);
+        });
+      } catch (e3) { /* 무시 */ }
+    } catch (e) {
+      cloud.auth = null;
+      cloud.db = null;
+    }
   }
 
   /* 테스트·유지보수용 공개 핸들 (화면에는 영향 없음) */
@@ -3115,6 +3775,18 @@ window.MEAL_DASHBOARD = (function () {
     setPasteStore: setPasteStore,
     togglePasteExample: togglePasteExample,
     restoreFromFile: restoreFromFile,
+    cloud: {
+      open: cloudOpen, close: cloudClose, boot: cloudBoot,
+      status: function () { return cloud.status; },
+      statusText: cloudStatusText,
+      user: function () {
+        return cloud.user ? { email: cloud.user.email || "", name: cloud.user.displayName || "" } : null;
+      },
+      signOut: cloudLogout,
+      apply: cloudApply,
+      data: function () { return cloudDataOf(state); },
+      config: CLOUD_CONFIG
+    },
     getState: function () { return state; },
     openPlan: openPlanSheet,
     closePlan: closePlanSheet,
