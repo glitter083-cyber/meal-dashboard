@@ -1157,6 +1157,7 @@ window.MEAL_DASHBOARD = (function () {
   const TABS = ["meals", "inv", "shop", "ledger", "receipt"];
 
   let state = null;
+  let localSig = "";   /* 마지막으로 저장한 내용의 지문 — 내용이 진짜 바뀐 때만 시각을 남겨요 */
   const ui = { tab: "meals", invCat: "all", invQuery: "", favOnly: false, editing: null, planOpen: false, weekOpen: false, pasteOpen: false, syncOpen: false, cartMall: "emart" };
 
   /* ── 작은 도우미 ─────────────────────────────────────────────────── */
@@ -1269,8 +1270,12 @@ window.MEAL_DASHBOARD = (function () {
   }
   function saveState(opts) {
     const quiet = !!(opts && opts.quiet);
-    /* 마지막으로 저장된 시각 — 계정과 이 폰 중 어느 쪽이 더 최근인지 가릴 때 써요 */
-    if (!quiet) state.savedAt = new Date().toISOString();
+    const sig = cloudSig(state);
+    /* 내용이 진짜 바뀐 때만 '마지막 저장 시각'을 남겨요 — 계정과 이 폰 중 어느 쪽이 더 최근인지 가릴 때 써요 */
+    if (!quiet && sig !== localSig) {
+      state.savedAt = new Date().toISOString();
+      localSig = sig;
+    }
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 시 무시 */ }
     /* 로그인해 있으면 계정에도 맞춰 둬요 (quiet 은 계정에서 받은 기록을 그대로 저장할 때) */
     if (!quiet) cloudQueue();
@@ -3136,6 +3141,7 @@ window.MEAL_DASHBOARD = (function () {
 
   function init() {
     state = loadState();
+    localSig = cloudSig(state);
     ui.tab = state.tab || "meals";
     if (TABS.indexOf(ui.tab) < 0) ui.tab = "meals";
 
@@ -3633,6 +3639,7 @@ window.MEAL_DASHBOARD = (function () {
     cloud.applying = true;
     try {
       state = next;
+      localSig = after;
       saveState({ quiet: true });
       renderAll();
     } finally {
