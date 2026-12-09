@@ -3269,6 +3269,21 @@ window.MEAL_DASHBOARD = (function () {
     if (!cloud.user) return "";
     return cloud.user.displayName || cloud.user.email || "내 계정";
   }
+  /* 로그인 창이 응답 없이 남아 있지 않도록 하는 안전장치 */
+  let cloudWatchdog = null;
+  function cloudBusy(on) {
+    cloud.busy = !!on;
+    if (cloudWatchdog) { window.clearTimeout(cloudWatchdog); cloudWatchdog = null; }
+    if (on) {
+      cloudWatchdog = window.setTimeout(function () {
+        cloudWatchdog = null;
+        if (!cloud.busy) return;
+        cloud.busy = false;
+        cloudSay("응답이 없어서 잠시 멈췄어요. 다시 한 번 눌러 주세요.", true);
+        cloudRenderSheet();
+      }, 45000);
+    }
+  }
   function cloudClockLabel(d) {
     if (!d) return "";
     let h = d.getHours();
@@ -3392,6 +3407,7 @@ window.MEAL_DASHBOARD = (function () {
     cloudRender();
     if (!ov) return;
     ui.syncOpen = true;
+    cloudBusy(false);
     ov.classList.add("on");
     ov.setAttribute("aria-hidden", "false");
   }
@@ -3410,6 +3426,7 @@ window.MEAL_DASHBOARD = (function () {
   }
   function cloudSetForm(mode) {
     cloud.form = mode === "signup" ? "signup" : "login";
+    cloudBusy(false);
     cloudSay("", false);
     cloudRenderSheet();
   }
@@ -3441,7 +3458,7 @@ window.MEAL_DASHBOARD = (function () {
   function cloudShowError(err) {
     const code = (err && err.code) || "";
     const msg = cloudErrorText(code);
-    cloud.busy = false;
+    cloudBusy(false);
     if (msg) cloudSay(msg, true);
     else cloudRenderSheet();
     return msg;
@@ -3483,14 +3500,14 @@ window.MEAL_DASHBOARD = (function () {
       if (pwEl) pwEl.focus();
       return;
     }
-    cloud.busy = true;
+    cloudBusy(true);
     cloudSay(cloud.form === "signup" ? "가입하는 중이에요…" : "로그인하는 중이에요…", false);
     cloudRenderSheet();
     const job = cloud.form === "signup"
       ? cloud.auth.createUserWithEmailAndPassword(em, pw)
       : cloud.auth.signInWithEmailAndPassword(em, pw);
     job.then(function () {
-      cloud.busy = false;
+      cloudBusy(false);
       if (pwEl) pwEl.value = "";
       const done = cloud.form === "signup" ? "가입하고 동기화를 켰어요" : "동기화를 켰어요";
       cloud.form = "login";
@@ -3516,7 +3533,7 @@ window.MEAL_DASHBOARD = (function () {
       return;
     }
     const provider = new window.firebase.auth.GoogleAuthProvider();
-    cloud.busy = true;
+    cloudBusy(true);
     cloudSay("Google 로그인 창을 여는 중이에요…", false);
     cloudRenderSheet();
     const viaRedirect = function () {
@@ -3532,7 +3549,7 @@ window.MEAL_DASHBOARD = (function () {
       return;
     }
     cloud.auth.signInWithPopup(provider).then(function () {
-      cloud.busy = false;
+      cloudBusy(false);
       cloudClose();
       toast("☁️ 동기화를 켰어요 · 다른 기기에서도 이어서 볼 수 있어요");
     }).catch(function (err) {
