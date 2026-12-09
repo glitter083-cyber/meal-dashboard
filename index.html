@@ -928,33 +928,36 @@ window.MEAL_DASHBOARD = (function () {
 
   const INITIAL_DATA = {
     /* 데이터 판(버전) — INITIAL_DATA를 갈아끼울 때 이 값도 함께 바꿔 주세요 */
-    version: "2026-11-16",
+    version: "2026-12-09",
 
     meta: {
       owner: "전아람",
       family: "성인 2 + 초등 2 (4인)",
       familySize: 4,
-      weekLabel: "11월 16일 ~ 11월 22일",
-      note: "2026-11-16 (월) 이마트몰 월계점 주간배송 기준"
+      weekLabel: "12월 9일 ~ 12월 15일",
+      note: "2026-12-09 (수) 이마트몰 월계점 주간배송 기준"
     },
 
-    /* ── 주문 요약 (장보기 요약 탭 영수증) ───────────────────────────── */
+    /* ── 주문 요약 (장보기 요약 탭 영수증) ───────────────────────────────
+       결제정보에 적힌 그대로: 주문금액 242,990 − 상품할인 34,671 − 쿠폰할인 10,000
+       − 포인트·지원금 11,213 = 총 결제 187,106원 (현대카드).
+       receipt 의 할인 칸에는 상품할인과 쿠폰할인을 합쳐 넣고, 포인트는 지원금 칸에 넣어요. */
     order: {
       store: "이마트몰 월계점",
       kind: "주간배송",
-      orderedAt: "2026-11-16",          /* YYYY-MM-DD */
-      orderedAtLabel: "2026년 11월 16일 (월)",
+      orderedAt: "2026-12-09",          /* YYYY-MM-DD */
+      orderedAtLabel: "2026년 12월 9일 (수)",
       deliveryTime: "",
       deliveryLabel: "",
-      count: 33,                        /* 담은 품목 수 */
-      subtotal: 197520,                 /* 주문금액 */
-      discount: 15209,                  /* 상품할인 */
-      support: 2450,                    /* 포인트·지원금 */
-      paid: 179861,                     /* 실결제 */
-      payMethod: "SSGPAY 현대카드",
-      cardDiscount: 12590,              /* SSGPAY 현대카드 7% 청구할인 (예상) */
-      cardDiscountRate: 7,
-      earn: 12752                       /* 쓱7클럽 + 신세계포인트 적립 (예정) */
+      count: 40,                        /* 담은 품목 수 */
+      subtotal: 242990,                 /* 주문금액 */
+      discount: 44671,                  /* 상품할인 34,671 + 쿠폰할인 10,000 */
+      support: 11213,                   /* SSG MONEY 11,096 + 장보기지원금 117 */
+      paid: 187106,                     /* 실결제 (현대카드) */
+      payMethod: "현대카드",
+      cardDiscount: 0,                  /* 카드 청구할인 안내 없음 */
+      cardDiscountRate: 0,
+      earn: 13070                       /* 쓱7클럽 장보기 적립 (예정) */
     },
 
     /* ── 카테고리 ───────────────────────────────────────────────────── */
@@ -965,131 +968,139 @@ window.MEAL_DASHBOARD = (function () {
       { id: "snack",  name: "간식",             short: "간식",   color: "#8A6FA8" }
     ],
 
-    /* ── 구매 품목 33건 (냉장고 재고 초기값) ─────────────────────────── */
+    /* ── 구매 품목 40건 (냉장고 재고 초기값) ───────────────────────────
+       2026-12-09 주문 20261209-BEA52A · 판매가격은 주문서의 품목별 금액 그대로예요. */
     inventory: [
       /* 육류·계란 */
-      { id: "m1", cat: "meat", name: "브랜드한우 앞다리 1++(9)등급 불고기용", detail: "300g (100g×3)", price: 21261 },
-      { id: "m2", cat: "meat", name: "노브랜드 냉동차돌박이 바로구이", detail: "600g", price: 16788 },
-      { id: "m3", cat: "meat", name: "마니커 무항생제 닭볶음탕", detail: "1200g", price: 9524 },
-      { id: "m4", cat: "meat", name: "알찬란", detail: "30구", price: 7837 },
-      { id: "m5", cat: "meat", name: "5K프라이스 깐메추리알", detail: "500g", price: 4953 },
+      { id: "mt1", cat: "meat", name: "알찬란 30구 (L)", detail: "1560g", price: 7108 },
+      { id: "mt2", cat: "meat", name: "노브랜드 냉동차돌박이 바로구이", detail: "600g", price: 13849 },
+      { id: "mt3", cat: "meat", name: "호주산 갈비살 구이", detail: "100g×3", price: 14355 },
+      { id: "mt4", cat: "meat", name: "브랜드한우 사태 1++(9)등급", detail: "100g×3", price: 17053 },
+      { id: "mt5", cat: "meat", name: "국내산 뒷다리 불고기용", detail: "100g×6", price: 5443 },
       /* 채소·두부·과일 */
-      { id: "v1", cat: "fresh", name: "5K프라이스 국산콩 순두부", detail: "350g×2", price: 1950 },
-      { id: "v2", cat: "fresh", name: "GAP 밀양깻잎", detail: "1팩", price: 1970 },
-      { id: "v3", cat: "fresh", name: "알배기 배추", detail: "700g", price: 2765 },
-      { id: "v4", cat: "fresh", name: "무", detail: "1개", price: 2268 },
-      { id: "v5", cat: "fresh", name: "감자", detail: "1kg", price: 3959 },
-      { id: "v6", cat: "fresh", name: "흙대파", detail: "1봉", price: 2626 },
-      { id: "v7", cat: "fresh", name: "깐마늘", detail: "300g", price: 4953 },
-      { id: "v8", cat: "fresh", name: "참타리 버섯", detail: "1팩", price: 1373 },
-      { id: "v9", cat: "fresh", name: "대추방울토마토", detail: "1kg", price: 7937 },
-      { id: "v10", cat: "fresh", name: "바나나", detail: "1kg", price: 3263 },
-      { id: "v11", cat: "fresh", name: "홍시", detail: "700g", price: 4456 },
+      { id: "fr1", cat: "fresh", name: "5K프라이스 국산콩 맛있는 순두부", detail: "350g×2", price: 1815 },
+      { id: "fr2", cat: "fresh", name: "참타리 버섯", detail: "1팩", price: 1265 },
+      { id: "fr3", cat: "fresh", name: "대추방울토마토", detail: "1kg", price: 6461 },
+      { id: "fr4", cat: "fresh", name: "더달콤 스테비아 대추방울토마토", detail: "550g×2", price: 7955 },
+      { id: "fr5", cat: "fresh", name: "에콰도르산 달콤 바나나", detail: "1kg×2", price: 4773 },
+      { id: "fr6", cat: "fresh", name: "해풍맞은 시금치", detail: "1단", price: 3684 },
+      { id: "fr7", cat: "fresh", name: "오이맛고추", detail: "1봉", price: 2296 },
+      { id: "fr8", cat: "fresh", name: "감자", detail: "1kg", price: 3684 },
+      { id: "fr9", cat: "fresh", name: "무", detail: "1개", price: 1833 },
+      { id: "fr10", cat: "fresh", name: "청정원 국산콩 전주콩나물", detail: "340g+60g", price: 2296 },
+      { id: "fr11", cat: "fresh", name: "한끼에 하나씩 양배추", detail: "1통", price: 1984 },
+      { id: "fr12", cat: "fresh", name: "애호박", detail: "2개", price: 2560 },
+      { id: "fr13", cat: "fresh", name: "양파", detail: "1.8kg", price: 4980 },
       /* 간편·양념·면류 */
-      { id: "p1", cat: "pantry", name: "주부초밥왕 유부초밥 패밀리세트", detail: "320g", price: 5351 },
-      { id: "p2", cat: "pantry", name: "빙그레 요플레", detail: "10개입", price: 6942 },
-      { id: "p3", cat: "pantry", name: "동서 포스트 크리치오 마시멜로", detail: "400g", price: 8832 },
-      { id: "p4", cat: "pantry", name: "백설 닭볶음탕양념", detail: "490g", price: 4953 },
-      { id: "p5", cat: "pantry", name: "샘표 토장", detail: "450g", price: 6942 },
-      { id: "p6", cat: "pantry", name: "다담 된장찌개 양념", detail: "500g", price: 7439 },
-      { id: "p7", cat: "pantry", name: "오뚜기 짜장 분말", detail: "100g", price: 3263 },
-      { id: "p8", cat: "pantry", name: "오뚜기 스위트콘", detail: "340g", price: 2566 },
-      { id: "p9", cat: "pantry", name: "오뚜기 옛날자른당면", detail: "300g", price: 5252 },
-      { id: "p10", cat: "pantry", name: "홀그레인 머스타드", detail: "200g", price: 4963 },
-      { id: "p11", cat: "pantry", name: "오뚜기 골드 마요네즈", detail: "500g", price: 7241 },
-      { id: "p12", cat: "pantry", name: "오뚜기 굴진짬뽕", detail: "4입", price: 4905 },
-      { id: "p13", cat: "pantry", name: "오뚜기 열라면", detail: "5입", price: 3536 },
+      { id: "pt1", cat: "pantry", name: "복음자리 45도 딸기잼", detail: "350g", price: 6090 },
+      { id: "pt2", cat: "pantry", name: "오뚜기 토마토케찹", detail: "500g", price: 3592 },
+      { id: "pt3", cat: "pantry", name: "크라비 맛살", detail: "150g", price: 1741 },
+      { id: "pt4", cat: "pantry", name: "고래사어묵 모듬국탕어묵", detail: "432g", price: 7389 },
+      { id: "pt5", cat: "pantry", name: "오뚜기 굴진짬뽕", detail: "4입", price: 4565 },
+      { id: "pt6", cat: "pantry", name: "농심 올리브 짜파게티", detail: "5입", price: 4906 },
+      { id: "pt7", cat: "pantry", name: "오뚜기 열라면", detail: "5입", price: 3291 },
+      { id: "pt8", cat: "pantry", name: "다담 순두부 찌개양념", detail: "140g", price: 2389 },
+      { id: "pt9", cat: "pantry", name: "다담 정통 된장찌개 양념", detail: "140g", price: 2389 },
+      { id: "pt10", cat: "pantry", name: "다담 차돌순두부찌개 양념", detail: "130g", price: 2389 },
+      { id: "pt11", cat: "pantry", name: "카레여왕 마늘양파", detail: "108g", price: 4350 },
+      { id: "pt12", cat: "pantry", name: "카레여왕 망고바나나", detail: "108g", price: 4350 },
+      { id: "pt13", cat: "pantry", name: "백설 핫케익 믹스", detail: "1kg", price: 4147 },
+      { id: "pt14", cat: "pantry", name: "백설 올리고당", detail: "1.2kg", price: 6480 },
+      { id: "pt15", cat: "pantry", name: "청정원 물엿", detail: "1.2kg", price: 3970 },
       /* 간식 */
-      { id: "s1", cat: "snack", name: "크라운 참쌀선과", detail: "253g", price: 4297 },
-      { id: "s2", cat: "snack", name: "해태 사브레 황치즈크렘", detail: "202g", price: 4555 },
-      { id: "s3", cat: "snack", name: "오리온 왕고래밥", detail: "56g", price: 958 },
-      { id: "s4", cat: "snack", name: "농심 닭다리 후라이드치킨맛", detail: "66g", price: 1433 }
+      { id: "sn1", cat: "snack", name: "아이스 꿀바삭고구마", detail: "160g", price: 6461 },
+      { id: "sn2", cat: "snack", name: "피코크 화이트초콜릿 버터비스킷", detail: "150g", price: 3406 },
+      { id: "sn3", cat: "snack", name: "오리온 황치즈칩 쿠키", detail: "256g", price: 3184 },
+      { id: "sn4", cat: "snack", name: "롯데 엄마손파이", detail: "254g", price: 4609 },
+      { id: "sn5", cat: "snack", name: "농심 불오징어집 오징어볶음맛", detail: "100g", price: 2083 },
+      { id: "sn6", cat: "snack", name: "오리온 촉촉한초코칩", detail: "320g", price: 4147 },
+      { id: "sn7", cat: "snack", name: "동서 포스트 크리치오 마시멜로", detail: "400g", price: 8880 }
     ],
 
-    /* ── 이번 주 식단 ──────────────────────────────────────────────────────
+    /* ── 이번 주 식단 (2026-12-09 수 ~ 12-15 화) ─────────────────────────
        월~일 7일 × 네 칸(아침 / 점심 / 저녁 / 간식) = 28칸.
        meals[].slot 은 "아침" / "점심" / "저녁" / "간식" 중 하나이고,
-       그날 필요 없는 칸은 ✏️로 비워 두면 됩니다. */
+       그날 필요 없는 칸은 ✏️로 비워 두면 됩니다.
+       12/9(수)는 새 장보기 전이라 냉장고에 남은 재료로, 12/10(목)부터는 새로 산 재료로 짰어요. */
     mealPlan: [
       {
-        date: "2026-11-16", day: "월",
+        date: "2026-12-09", day: "수",
         meals: [
-          { slot: "아침", text: "시리얼 + 요플레 + 바나나" },
-          { slot: "점심", text: "집밥 / 간단 식사 (장보기 도착 전)", detail: "주간배송 19:00 도착 전 · 냉장고에 있던 반찬 + 밥으로" },
-          { slot: "저녁", text: "차돌박이 알배추찜 (300g·깻잎·홀그레인머스타드) + 순두부 계란국 + 메추리알 장조림" },
-          { slot: "간식", text: "집에 있던 과일·우유", detail: "방과후 간식 · 새로 산 간식은 화요일부터" }
+          { slot: "아침", text: "계란후라이 + 밥 + 남은 반찬" },
+          { slot: "점심", text: "냉장고 남은 재료로 간단 국 + 밥", detail: "아이 둘은 급식 · 성인 2인" },
+          { slot: "저녁", text: "냉장고 정리 찌개 (남은 채소·두부) + 계란말이" },
+          { slot: "간식", text: "남은 과일 + 집에 있던 과자" }
         ]
       },
       {
-        date: "2026-11-17", day: "화",
+        date: "2026-12-10", day: "목",
         meals: [
-          { slot: "아침", text: "유부초밥 패밀리세트 + 토장 된장국 + 방울토마토" },
-          { slot: "점심", text: "참타리버섯 계란볶음밥 + 깻잎", detail: "아이 둘은 급식 · 참타리버섯 1팩 사용" },
-          { slot: "저녁", text: "무항생제 닭볶음탕 (1.2kg·감자·대파·당면사리) + 알배추 겉절이" },
-          { slot: "간식", text: "요플레 + 참쌀선과", detail: "아이들 방과후 · 요플레 10입 중 1" }
+          { slot: "아침", text: "핫케익 믹스 팬케이크 + 바나나", detail: "올리고당 시럽 · 아이들 등원 전" },
+          { slot: "점심", text: "어묵국 + 밥 + 오이맛고추 무침", detail: "고래사어묵 432g 중 절반 사용" },
+          { slot: "저녁", text: "차돌순두부찌개 (차돌박이 300g·순두부 1·다담 차돌순두부양념) + 시금치무침" },
+          { slot: "간식", text: "방울토마토 + 엄마손파이" }
         ]
       },
       {
-        date: "2026-11-18", day: "수",
+        date: "2026-12-11", day: "금",
         meals: [
-          { slot: "아침", text: "계란 스크램블 + 버터감자구이 + 홍시" },
-          { slot: "점심", text: "닭볶음탕 남은 살 닭죽 (또는 살발라 볶음밥)", detail: "화요일 닭볶음탕 남은 국물·살 활용" },
-          { slot: "저녁", text: "한우 소불고기 전골 (300g·버섯·알배추·당면 듬뿍) + 메추리알 장조림" },
-          { slot: "간식", text: "홍시 + 왕고래밥" }
+          { slot: "아침", text: "계란찜 + 어묵볶음 + 밥" },
+          { slot: "점심", text: "카레여왕 마늘양파 카레 (감자·양파·애호박) + 밥", detail: "아이 둘은 급식 · 성인 2인" },
+          { slot: "저녁", text: "한우 사태 장조림 (300g) + 감자조림 + 양배추쌈" },
+          { slot: "간식", text: "촉촉한초코칩 + 바나나" }
         ]
       },
       {
-        date: "2026-11-19", day: "목",
+        date: "2026-12-12", day: "토",
         meals: [
-          { slot: "아침", text: "시리얼 + 삶은 계란 + 바나나" },
-          { slot: "점심", text: "알배추 당면 잡채 (대파·계란지단) + 밥", detail: "당면 300g 중 남은 양으로 · 성인 2인 한 끼" },
-          { slot: "저녁", text: "차돌박이 된장찌개 (남은 300g·다담·순두부1·무·감자) + 콘마요 + 계란말이" },
-          { slot: "간식", text: "바나나 + 사브레 황치즈크렘" }
+          { slot: "아침", text: "시금치 계란볶음 + 어묵국 + 밥" },
+          { slot: "점심", text: "짜파게티 + 계란후라이 + 오이맛고추", detail: "주말 점심 · 아이들 좋아하는 메뉴" },
+          { slot: "저녁", text: "호주산 갈비살 구이 (300g) + 양배추쌈 + 콩나물국" },
+          { slot: "간식", text: "아이스 꿀바삭고구마 + 대추방울토마토" }
         ]
       },
       {
-        date: "2026-11-20", day: "금",
+        date: "2026-12-13", day: "일",
         meals: [
-          { slot: "아침", text: "간장계란밥 + 된장국 + 방울토마토" },
-          { slot: "점심", text: "무생채 비빔밥 (계란후라이 얹기)", detail: "한 주 마무리 가볍게 · 주말 장보기 전 냉장고 정리" },
-          { slot: "저녁", text: "감자 짜장밥 (짜장분말+감자+계란후라이) + 홍시" },
-          { slot: "간식", text: "요플레 + 닭다리 후라이드치킨맛", detail: "금요일 간식 · 아이들 좋아하는 과자" }
+          { slot: "아침", text: "핫케익 믹스 팬케이크 + 바나나" },
+          { slot: "점심", text: "참타리버섯 계란볶음밥 + 맛살 + 케찹" },
+          { slot: "저녁", text: "소불고기 버섯전골 (뒷다리 300g·참타리버섯·양배추·양파) + 밥" },
+          { slot: "간식", text: "딸기잼 토스트 + 방울토마토" }
         ]
       },
       {
-        date: "2026-11-21", day: "토",
+        date: "2026-12-14", day: "월",
         meals: [
-          { slot: "아침", text: "감자계란국 + 메추리알 장조림 + 요플레" },
-          { slot: "점심", text: "굴진짬뽕 (어른) & 스위트콘 계란볶음밥 (아이)" },
-          { slot: "저녁", text: "순두부찌개 (남은 순두부1·계란·마늘·대파) + 알배추쌈 (토장)" },
-          { slot: "간식", text: "크리치오 시리얼 + 바나나", detail: "우유는 장볼 목록에 있어요" }
+          { slot: "아침", text: "계란후라이 + 딸기잼 토스트 + 바나나" },
+          { slot: "점심", text: "굴진짬뽕 + 계란후라이", detail: "성인 2인 · 아이 둘은 급식" },
+          { slot: "저녁", text: "카레여왕 망고바나나 카레 + 밥 + 애호박" },
+          { slot: "간식", text: "엄마손파이 + 바나나" }
         ]
       },
       {
-        date: "2026-11-22", day: "일",
+        date: "2026-12-15", day: "화",
         meals: [
-          { slot: "아침", text: "시리얼 + 삶은 계란 + 바나나·방울토마토" },
-          { slot: "점심", text: "열라면 (어른) & 계란볶음밥 (아이)" },
-          { slot: "저녁", text: "소고기·무국 (또는 뭇국) + 계란찜 + 남은 반찬 정리" },
-          { slot: "간식", text: "방울토마토 + 요플레 (남은 과자 정리)" }
+          { slot: "아침", text: "계란찜 + 어묵볶음 + 밥" },
+          { slot: "점심", text: "된장찌개 (다담 된장찌개양념·무·양파·애호박) + 밥", detail: "아이 둘은 급식 · 성인 2인" },
+          { slot: "저녁", text: "뒷다리 불고기 남은 것으로 소불고기 덮밥 + 계란후라이" },
+          { slot: "간식", text: "마시멜로 초코 + 남은 과자 정리" }
         ]
       }
     ],
 
-    /* ── 더 살 것 (장볼 목록 초기값) ─────────────────────────────────── */
+    /* ── 더 살 것 (장볼 목록 초기값) ─────────────────────────────────────
+       12/09 주문에 없던 것만 담았어요. */
     shopping: [
-      { id: "sh1", name: "우유", note: "시리얼용 · 필수" },
-      { id: "sh2", name: "양파", note: "닭볶음탕·불고기·짜장" },
-      { id: "sh3", name: "당근", note: "짜장·볶음밥" },
-      { id: "sh4", name: "애호박", note: "된장찌개·볶음" },
-      { id: "sh5", name: "짜장용 돼지고기 (또는 스팸·어묵)", note: "금요일 짜장밥" },
-      { id: "sh6", name: "김", note: "집에 떨어졌을 때" },
-      { id: "sh7", name: "김치", note: "집에 떨어졌을 때" }
+      { id: "sh1", name: "우유", note: "팬케이크·간식 · 필수" },
+      { id: "sh2", name: "대파", note: "국·찌개·볶음 기본" },
+      { id: "sh3", name: "깐마늘", note: "찌개·볶음 양념" },
+      { id: "sh4", name: "김치", note: "떨어졌을 때" },
+      { id: "sh5", name: "김", note: "계란밥·주먹밥용" }
     ],
 
     /* ── 자주구매(★) 기본 지정 — 품목 id 기준 ──────────────────────────
-       (계란·두부·대파·바나나·차돌박이 + 장볼 목록의 우유·양파) */
-    favs: ["m4", "v1", "v6", "v10", "m2", "sh1", "sh2"]
+       (계란·차돌박이·순두부·바나나·양파 + 장볼 목록의 우유·대파) */
+    favs: ["mt1", "mt2", "fr1", "fr5", "fr13", "sh1", "sh2"]
   };
 
   const STORAGE_KEY = "aram-meal-dashboard-v2";
@@ -1183,7 +1194,15 @@ window.MEAL_DASHBOARD = (function () {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== INITIAL_DATA.version) return defaultState();
+      if (!saved) return defaultState();
+      if (saved.version !== INITIAL_DATA.version) {
+        /* 데이터 판(장보기 회차)이 바뀌면 새 주문·재고·식단·장볼 목록은 새 판으로 시작해요.
+           다만 직접 적어 둔 오프라인 장보기와 가져온 주문 기록은 그대로 살려 둡니다. */
+        const fresh = defaultState();
+        if (Array.isArray(saved.offline)) fresh.offline = saved.offline;
+        if (Array.isArray(saved.importedOrders)) fresh.importedOrders = saved.importedOrders;
+        return fresh;
+      }
       const def = defaultState();
       return {
         version: INITIAL_DATA.version,
