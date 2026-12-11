@@ -2155,6 +2155,9 @@ window.MEAL_DASHBOARD = (function () {
       .replace(/(?:x|×|\*)\s*\d+(?=\s|$)/gi, " ")
       .replace(/(?:무료\s*배송|장바구니\s*담기|장바구니|다시\s*담기|바로\s*구매|구매하기|상품평|리뷰\s*작성|리뷰|별점|평점|판매자|옵션|색상|사이즈|더보기|특가|세일)/g, " ")
       .replace(/\(\s*\d+\s*(?:개|입|팩|봉|병)\s*\)/g, " ")
+      /* 품목명 뒤에 붙은 수량 표기(1개·(개)·2봉)는 이름에서 떼어 내요 */
+      .replace(/\s*\(\s*(?:\d+\s*)?(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵)\s*\)/g, " ")
+      .replace(/(?:\s+\d+\s*(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵))+\s*$/, "")
       .replace(/\s{2,}/g, " ")
       .replace(/^[\s:=·•*|><\-,]+/, "")
       .replace(/[\s:=·•*|><\-,]+$/, "")
@@ -2443,6 +2446,7 @@ window.MEAL_DASHBOARD = (function () {
   }
 
   function pasteParse() {
+    const area = document.getElementById("pasteArea");
     const found = parseOrderText(area ? area.value : "");
     pasteRows = found.map(function (r) { return { on: true, name: r.name, cat: r.cat, price: r.price }; });
     if (pasteRows.length) {
