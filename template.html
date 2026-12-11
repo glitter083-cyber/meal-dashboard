@@ -571,6 +571,8 @@
   .receipt-hint.err{color:#B3402F;font-weight:700}
   .receipt-tools{display:flex;gap:7px;margin-top:8px}
   .receipt-tools .paste-ex-btn{margin-top:0;flex:1 1 0;min-width:0}
+  .paste-hint{font-size:11.5px;line-height:1.55;color:var(--ink3);margin-top:6px;font-weight:600;word-break:keep-all}
+  .paste-hint b{color:var(--accent)}
   .paste-step{font-size:11.5px;font-weight:800;color:var(--ink3);margin:14px 0 7px;letter-spacing:.02em}
   .store-chips{display:flex;gap:6px}
   .store-chip{
@@ -847,7 +849,7 @@
         <button type="submit">추가</button>
       </div>
     </form>
-    <div class="cart-mall" id="cartMall" role="group" aria-label="장보기 목록 마트 선택">
+    <div class="cart-mall" id="cartMall" role="group" aria-label="장바구니 요청할 마트">
       <button type="button" class="on" data-act="cart-mall" data-mall="emart" aria-pressed="true">이마트몰</button>
       <button type="button" data-act="cart-mall" data-mall="coupang" aria-pressed="false">쿠팡</button>
     </div>
@@ -957,8 +959,9 @@
     <input type="file" id="receiptGalleryInput" accept="image/*" hidden aria-hidden="true">
     <p class="receipt-hint" id="receiptOcrStatus">사진은 이 브라우저에서 판독돼요. 처음 사용하면 한국어 OCR 파일을 한 번 내려받습니다.</p>
 
-    <p class="paste-step">3 · 판독 결과 확인</p>
-    <textarea class="data-area" id="pasteArea" placeholder="사진을 선택하면 판독한 내용이 여기에 표시됩니다 · 영수증 글자를 직접 붙여넣어도 돼요" aria-label="판독 결과 붙여넣기"></textarea>
+    <p class="paste-step">3 · 영수증 글자 붙여넣기 · 판독 결과 확인</p>
+    <textarea class="data-area" id="pasteArea" placeholder="여기에 영수증 글자를 붙여넣으세요 · 사진을 고르면 판독한 내용이 여기에 채워져요" aria-label="판독 결과 붙여넣기"></textarea>
+    <p class="paste-hint" id="pasteHint">붙여넣으면 바로 아래에 <b>품목·가격 목록</b>이 떠요. 체크한 항목이 재고·가계부로 들어가요.</p>
     <div class="receipt-tools">
       <button class="paste-ex-btn" type="button" data-act="paste-clip">📋 클립보드에서 불러오기</button>
       <button class="paste-ex-btn" type="button" data-act="paste-example">붙여넣기 예시 보기</button>
@@ -1251,7 +1254,15 @@ window.MEAL_DASHBOARD = (function () {
     };
   }
   function sanitizeState(saved) {
-    if (!saved || saved.version !== INITIAL_DATA.version) return defaultState();
+    if (!saved || typeof saved !== "object") return defaultState();
+    if (saved.version !== INITIAL_DATA.version) {
+      /* 데이터 판(장보기 회차)이 바뀌면 새 주문·재고·식단·장볼 목록은 새 판으로 시작해요.
+         다만 직접 적어 둔 오프라인 장보기와 가져온 주문 기록은 그대로 살려 둡니다. */
+      const fresh = defaultState();
+      if (Array.isArray(saved.offline)) fresh.offline = saved.offline;
+      if (Array.isArray(saved.importedOrders)) fresh.importedOrders = saved.importedOrders;
+      return fresh;
+    }
     const def = defaultState();
     return {
       version: INITIAL_DATA.version,
@@ -1743,21 +1754,21 @@ window.MEAL_DASHBOARD = (function () {
       : "https://emart.ssg.com/search.ssg?query=" + q;
   }
 
-  /* ── 장보기 목록 요청 문구(마트 선택) ─────────────────────────────── */
+  /* ── 동동이에게 보낼 장바구니 요청(마트 선택) ──────────────────────── */
   function mallInfo() {
     if (ui.cartMall === "coupang") {
       return {
         key: "coupang", name: "쿠팡",
-        head: "쿠팡에 살 목록:",
-        btn: "🛒 쿠팡 장보기 목록 복사",
-        hint: "남은 항목을 쿠팡 장보기 목록으로 복사해요"
+        head: "쿠팡에서 이 목록 찾아줘:",
+        btn: "🛒 동동이에게 쿠팡 검색 요청 복사",
+        hint: "쿠팡에서는 찾은 상품 링크를 받아 볼 수 있어요"
       };
     }
     return {
       key: "emart", name: "이마트몰",
-      head: "이마트몰에 살 목록:",
-      btn: "🛒 이마트몰 장보기 목록 복사",
-      hint: "남은 항목을 이마트몰 장보기 목록으로 복사해요"
+      head: "장바구니에 담아줘:",
+      btn: "🛒 장보기 목록 요청 문구 복사",
+      hint: "남은 항목을 이마트몰 장바구니에 담아 드려요"
     };
   }
   function renderCartMall() {
@@ -2091,6 +2102,16 @@ window.MEAL_DASHBOARD = (function () {
     return PASTE_QTY.test(v);
   }
 
+  /* 매장 주소·위치 같은 줄인지 (품목이 아니에요) */
+  function pasteIsPlace(line) {
+    const s = String(line || "");
+    if (/(?:특별시|광역시|자치구|자치도)\s/.test(s)) return true;
+    if (/^[가-힣]{2,6}(?:시|도)\s+[가-힣]{1,6}(?:구|군)\s/.test(s)) return true;
+    if (/[가-힣]{1,8}(?:로|길)\s*\d/.test(s)) return true;
+    if (/(?:읍|면)\s+[가-힣]+(?:리|로|길)\s*\d/.test(s)) return true;
+    return false;
+  }
+
   /* 날짜·시간·'도착' 같은 줄인지 */
   function pasteIsStamp(line) {
     if (/^\[?\s*(?:web|국제|광고|스팸)\s*발신/i.test(line)) return true;
@@ -2150,19 +2171,37 @@ window.MEAL_DASHBOARD = (function () {
   function cleanPasteName(s) {
     return String(s || "")
       .replace(/\[[^\]]{1,16}\]/g, " ")                                   /* [로켓프레시] 같은 딱지 */
+      .replace(/^\s*(?:\d{1,2}\s*[.)]|[-•·*])\s*/, " ")                  /* 1. 2) · 같은 목록 번호 */
+      .replace(/\s*외\s*\d+\s*건/g, " ")                                  /* '외 3건' */
       .replace(/(?:수량|qty)\s*[:：]?\s*\d+\s*(?:개|입|팩|봉)?/gi, " ")
       .replace(/총\s*\d+\s*(?:개|입|팩|봉|건)\.?/g, " ")
       .replace(/(?:x|×|\*)\s*\d+(?=\s|$)/gi, " ")
       .replace(/(?:무료\s*배송|장바구니\s*담기|장바구니|다시\s*담기|바로\s*구매|구매하기|상품평|리뷰\s*작성|리뷰|별점|평점|판매자|옵션|색상|사이즈|더보기|특가|세일)/g, " ")
       .replace(/\(\s*\d+\s*(?:개|입|팩|봉|병)\s*\)/g, " ")
-      /* 품목명 뒤에 붙은 수량 표기(1개·(개)·2봉)는 이름에서 떼어 내요 */
-      .replace(/\s*\(\s*(?:\d+\s*)?(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵)\s*\)/g, " ")
-      .replace(/(?:\s+\d+\s*(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵))+\s*$/, "")
+      /* 이름 뒤에 붙은 수량 표기(1개·(개)·2봉)는 이름에서 떼어 내요.
+         단, '30구'·'5입'처럼 규격을 뜻하는 표기는 남겨 둡니다. */
+      .replace(/\s*\(\s*(?:\d+\s*)?(?:개|팩|봉|봉지|병|캔|포|매|장|근|망|단|통|마리|컵)\s*\)/g, " ")
+      .replace(/(?:\s+\d+\s*(?:개|팩|봉|봉지|병|캔|포|매|장|근|망|단|통|마리|컵))+\s*$/, "")
       .replace(/\s{2,}/g, " ")
       .replace(/^[\s:=·•*|><\-,]+/, "")
       .replace(/[\s:=·•*|><\-,]+$/, "")
       .replace(/\s*원$/, "")
+      /* 표에서 이름 옆에 붙어 나온 수량 숫자(알찬란 30구 1)는 이름에서 떼어요 */
+      .replace(/([가-힣A-Za-z])\s+\d{1,2}$/, "$1")
       .trim();
+  }
+
+  /* '두부2,290원'처럼 이름과 금액이 붙어 있는 줄을 나눠요 */
+  function pastePriceAtEnd(line) {
+    const m = String(line || "").match(/^(.*?[가-힣A-Za-z])\s*[₩￦]?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+)|(?:[0-9]{3,7}))\s*(?:원)?$/);
+    if (!m) return null;
+    const name = cleanPasteName(m[1]);
+    const val = Number(m[2].replace(/,/g, ""));
+    if (!name || !/[가-힣A-Za-z]/.test(name) || !(val >= 100 && val <= 10000000)) return null;
+    /* 주소·전화·안내 줄은 품목이 아니에요 (예: 서울시 노원구 동일로 1234) */
+    if (PASTE_DROP.test(name) || PASTE_MILD.test(name) || PASTE_HEADER.test(name)) return null;
+    if (/(?:로|길|번지|층|호|동|읍|면)$/.test(name)) return null;
+    return { name: name, price: val };
   }
 
   /* 붙여넣은 글 → [{name, cat, price}]
@@ -2170,6 +2209,12 @@ window.MEAL_DASHBOARD = (function () {
      · 이름과 금액이 위아래 줄로 나뉜 주문내역은 앞 줄의 이름을 기억해 붙여요. */
   function parseOrderText(raw) {
     const out = [];
+    const pushRow = function (name, price) {
+      if (!name || !/[가-힣A-Za-z]/.test(name)) return;
+      const dup = out.some(function (r) { return r.name === name && r.price === price; });
+      if (dup) return;
+      out.push({ name: name, price: price, cat: guessCat(name) });
+    };
     const text = String(raw == null ? "" : raw)
       .replace(/\u00a0/g, " ")
       .replace(/[\u200b\u200e\u200f]/g, "");
@@ -2181,8 +2226,11 @@ window.MEAL_DASHBOARD = (function () {
         .replace(/\s+/g, " ").trim();
       if (!line) { pending = ""; return; }
       if (PASTE_DROP.test(line)) { pending = ""; return; }
+      if (pasteIsPlace(line)) { pending = ""; return; }        /* 매장 주소·위치 줄 */
       const pick = pastePriceIn(line);
       if (!pick) {
+        const glued = pastePriceAtEnd(line);             /* 두부2,290원 처럼 금액이 붙은 줄 */
+        if (glued) { pending = ""; pushRow(glued.name, glued.price); return; }
         if (PASTE_MILD.test(line) || PASTE_HEADER.test(line) || pasteIsStamp(line)) { pending = ""; return; }
         const only = cleanPasteName(line);
         if (!only) { pending = ""; return; }
@@ -2200,15 +2248,39 @@ window.MEAL_DASHBOARD = (function () {
       if (!name || pasteIsQty(name) || !/[가-힣A-Za-z]/.test(name)) name = "";
       if (!name) name = pending;
       pending = "";
-      if (!name || !/[가-힣A-Za-z]/.test(name)) return;
-      const dup = out.some(function (r) { return r.name === name && r.price === pick.value; });
-      if (dup) return;
-      out.push({ name: name, price: pick.value, cat: guessCat(name) });
+      pushRow(name, pick.value);
+    });
+    return out;
+  }
+
+  /* 금액을 하나도 못 찾았을 때: 이름만 있는 줄도 품목으로 모아요.
+     (금액은 0원으로 띄우고 표에서 눌러 고칠 수 있게) */
+  function parseNameOnlyText(raw) {
+    const out = [];
+    const segs = String(raw == null ? "" : raw)
+      .replace(/\u00a0/g, " ")
+      .replace(/[\u200b\u200e\u200f]/g, "")
+      .split(/\r?\n|\t|\s+\/\s+|\s+\|\s+|\s*[;；]\s*|\s*,\s*(?![0-9])/);
+    segs.forEach(function (seg) {
+      const line = String(seg)
+        .replace(/^\s*(?:\[[^\]]{1,16}\]\s*)+/, "")
+        .replace(/\s+/g, " ").trim();
+      if (!line) return;
+      if (PASTE_DROP.test(line) || PASTE_MILD.test(line) || PASTE_HEADER.test(line) || pasteIsStamp(line)) return;
+      if (pasteIsPlace(line)) return;
+      if (pastePriceIn(line) || pastePriceAtEnd(line)) return;
+      if (PASTE_SPEC.test(line) || pasteIsQty(line)) return;
+      const name = cleanPasteName(line);
+      if (!name || name.length < 2 || name.length > 40) return;
+      if (!/[가-힣A-Za-z]/.test(name)) return;
+      if (out.indexOf(name) >= 0) return;
+      out.push(name);
     });
     return out;
   }
 
   let pasteRows = [];
+  let pasteNameOnly = false;
 
   function pasteCatOptions(sel) {
     return INITIAL_DATA.categories.map(function (c) {
@@ -2216,7 +2288,8 @@ window.MEAL_DASHBOARD = (function () {
     }).join("");
   }
   function pasteSelected() {
-    return pasteRows.filter(function (r) { return r.on && String(r.name || "").trim() && Number(r.price) > 0; });
+    /* 금액을 아직 안 적었어도(0원) 이름만 있으면 재고에 넣을 수 있어요 */
+    return pasteRows.filter(function (r) { return r.on && String(r.name || "").trim(); });
   }
   function updatePasteAddLabel() {
     const btn = document.getElementById("pasteAdd");
@@ -2269,6 +2342,9 @@ window.MEAL_DASHBOARD = (function () {
     if (document.body && document.body.style) document.body.style.overflow = "hidden";
     const dateEl = document.getElementById("pasteDate");
     if (dateEl && !dateEl.value) dateEl.value = todayISO();
+    /* 전에 적어 둔 글자가 칸에 남아 있으면 열 때 바로 품목을 다시 보여 줘요 */
+    const areaEl = document.getElementById("pasteArea");
+    if (areaEl && String(areaEl.value || "").trim()) pasteParse(false);
   }
   function closePasteSheet() {
     const ov = document.getElementById("pasteOverlay");
@@ -2399,7 +2475,7 @@ window.MEAL_DASHBOARD = (function () {
           return 0;
         }
         if (area) area.value = text;
-        const n = pasteParse();
+        const n = pasteParse(true);
         if (n) setOcrStatus("사진에서 " + n + "건을 읽었어요. 아래 목록에서 확인하고 고칠 부분을 눌러 고쳐 주세요.", "on");
         else setOcrStatus("글자는 읽었지만 품목을 찾지 못했어요. 아래 칸에서 이름·금액을 고치거나 직접 붙여넣어 주세요.", "err");
         return n;
@@ -2421,7 +2497,7 @@ window.MEAL_DASHBOARD = (function () {
         return false;
       }
       area.value = text;
-      const n = pasteParse();
+      const n = pasteParse(true);
       setOcrStatus(n ? "클립보드에서 " + n + "건을 찾았어요." : "클립보드 글자에서 품목을 찾지 못했어요. 이름과 금액이 함께 있는지 확인해 주세요.", n ? "on" : "err");
       return true;
     };
@@ -2445,16 +2521,26 @@ window.MEAL_DASHBOARD = (function () {
     setOcrStatus("사진은 이 브라우저에서 판독돼요. 처음 사용하면 한국어 OCR 파일을 한 번 내려받습니다.", "");
   }
 
-  function pasteParse() {
+  function pasteParse(keepInView) {
     const area = document.getElementById("pasteArea");
     const raw = area ? area.value : "";
     if (!String(raw || "").trim()) {          /* 빈 칸이면 조용히 목록만 비워요 */
       pasteRows = [];
+      pasteNameOnly = false;
       renderPastePreview();
       setStatus("pasteStatus", "", true);
       return 0;
     }
-    const found = parseOrderText(raw);
+    let found = parseOrderText(raw);
+    pasteNameOnly = false;
+    if (!found.length) {
+      /* 금액이 하나도 없어도 품목 이름만 있으면 목록을 띄워요(금액은 0원, 눌러서 고칠 수 있어요) */
+      const names = parseNameOnlyText(raw);
+      if (names.length) {
+        found = names.map(function (n) { return { name: n, price: 0, cat: guessCat(n) }; });
+        pasteNameOnly = true;
+      }
+    }
     pasteRows = found.map(function (r) { return { on: true, name: r.name, cat: r.cat, price: r.price }; });
     if (pasteRows.length) {
       const ex = document.getElementById("pasteExample");
@@ -2463,14 +2549,19 @@ window.MEAL_DASHBOARD = (function () {
     renderPastePreview();
     const preview = document.getElementById("pastePreview");
     if (pasteRows.length && preview && preview.scrollIntoView) {
-      try { preview.scrollIntoView({ block: "nearest" }); } catch (e) { /* 스크롤 불가 시 무시 */ }
+      /* 붙여넣었을 때는 목록이 화면 가운데로 오게 있어서 "나왔다"는 게 바로 보이게 해요 */
+      try { preview.scrollIntoView({ block: keepInView ? "center" : "nearest" }); } catch (e) { /* 스크롤 불가 시 무시 */ }
     }
     if (!pasteRows.length) {
       setStatus("pasteStatus", "품목을 찾지 못했어요. 상품 이름과 금액이 함께 있는 줄이 있는지 확인해 주세요.", false);
     } else {
       let total = 0;
       pasteRows.forEach(function (r) { total += Number(r.price) || 0; });
-      setStatus("pasteStatus", pasteRows.length + "건을 찾았어요 (합계 " + num(total) + "원). 확인한 뒤 아래 버튼을 눌러 주세요.", true);
+      if (pasteNameOnly) {
+        setStatus("pasteStatus", pasteRows.length + "건을 찾았어요. 금액은 0원으로 두었으니 금액 진을 눌러 채운 뒤 아래 버튼을 눌러 주세요.", true);
+      } else {
+        setStatus("pasteStatus", pasteRows.length + "건을 찾았어요 (합계 " + num(total) + "원). 확인한 뒤 아래 버튼을 누르면 재고·가계부에 들어가요.", true);
+      }
     }
     return pasteRows.length;
   }
@@ -2506,18 +2597,26 @@ window.MEAL_DASHBOARD = (function () {
       existing[keyName(name)] = true;
       added++;
     });
-    state.importedOrders.push({
-      id: uid("o"), store: store, date: date, label: "영수증 장보기",
-      count: rows.length, paid: total
-    });
+    if (total > 0) {                     /* 금액이 비어 있으면 0원짜리 가계부 줄은 만들지 않아요 */
+      state.importedOrders.push({
+        id: uid("o"), store: store, date: date, label: "영수증 장보기",
+        count: rows.length, paid: total
+      });
+    }
     saveState();                        /* 계정 로그인 상태면 여기서 클라우드 동기화도 함께 걸려요 */
     pasteRows = [];
+    pasteNameOnly = false;
     const areaEl = document.getElementById("pasteArea");
     if (areaEl) areaEl.value = "";      /* 같은 영수증을 두 번 담지 않도록 칸을 비워요 */
     renderPastePreview();
     renderAll();
-    setStatus("pasteStatus", "가계부에 1줄(" + num(total) + "원 · " + rows.length + "품목)로 넣고, 냉장고에 " + added + "개를 채웠어요" + (skipped ? " (이미 있던 " + skipped + "개는 재고 그대로)" : "") + ".", true);
-    toast("영수증 " + rows.length + "건 · " + num(total) + "원을 재고와 가계부에 넣었어요");
+    if (total > 0) {
+      setStatus("pasteStatus", "가계부에 1줄(" + num(total) + "원 · " + rows.length + "품목)로 넣고, 냉장고에 " + added + "개를 채웠어요" + (skipped ? " (이미 있던 " + skipped + "개는 재고 그대로)" : "") + ".", true);
+      toast("영수증 " + rows.length + "건 · " + num(total) + "원을 재고와 가계부에 넣었어요");
+    } else {
+      setStatus("pasteStatus", "냉장고에 " + added + "개를 채웠어요" + (skipped ? " (이미 있던 " + skipped + "개는 재고 그대로)" : "") + ". 금액이 없어 가계부에는 넣지 않았어요.", true);
+      toast("영수증 " + rows.length + "건을 냉장고에 넣었어요");
+    }
     resetReceiptInputs();
     closePasteSheet();
     return { added: added, skipped: skipped, total: total };
@@ -3414,18 +3513,23 @@ window.MEAL_DASHBOARD = (function () {
       pasteBox.addEventListener("change", onPasteEdit);
     }
 
-    /* 주문내역을 붙여넣으면 곧바로 품목을 찾아 미리 보여 줘요 */
+    /* 영수증 글자를 붙여넣으면 기다리지 않고 바로 품목을 찾아 미리 보여 줘요
+       · paste: 붙여넣은 글자가 칸에 들어온 다음 차례(0ms)에 바로 읽어요
+       · input·change: 직접 치거나 고쳐도 잠깐 뒤 다시 찾아요 */
     const pasteAreaEl = document.getElementById("pasteArea");
     if (pasteAreaEl && pasteAreaEl.addEventListener) {
       let pasteTimer = 0;
-      const parseSoon = function (ms) {
+      const parseSoon = function (ms, keepInView) {
         if (pasteTimer) window.clearTimeout(pasteTimer);
-        if (window.setTimeout) pasteTimer = window.setTimeout(function () { pasteTimer = 0; pasteParse(); }, ms);
-        else pasteParse();
+        const run = function () { pasteTimer = 0; pasteParse(!!keepInView); };
+        if (window.setTimeout) pasteTimer = window.setTimeout(run, ms);
+        else run();
       };
-      pasteAreaEl.addEventListener("paste", function () { parseSoon(60); });
-      /* 글자를 직접 붙여넣거나 고쳐도 곧바로 품목을 다시 찾아요 */
-      pasteAreaEl.addEventListener("input", function () { parseSoon(320); });
+      pasteAreaEl.addEventListener("paste", function () { parseSoon(0, true); });
+      pasteAreaEl.addEventListener("drop", function () { parseSoon(0, true); });
+      const parseOnType = function () { parseSoon(120, false); };
+      pasteAreaEl.addEventListener("input", parseOnType);
+      pasteAreaEl.addEventListener("change", parseOnType);
     }
     const camInput = document.getElementById("receiptCameraInput");
     if (camInput && camInput.addEventListener) {
@@ -3461,7 +3565,7 @@ window.MEAL_DASHBOARD = (function () {
     appId: "1:220041963797:web:6bad0ae8af029ededba11c"
   };
   /* 이 화면이 쓰는 계정 기록 칸 — 공유용 템플릿은 'template' 을 써서 서로 섞이지 않아요 */
-  const CLOUD_SLOT = "template";
+  const CLOUD_SLOT = "app";
 
   const cloud = {
     auth: null, db: null, user: null, ref: null, unsub: null,
