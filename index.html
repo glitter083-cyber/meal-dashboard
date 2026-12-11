@@ -352,6 +352,34 @@
   .wide-ghost.danger{color:#B3402F;border-color:#E7C3B9;background:#FDF5F2}
   .wide-ghost.danger:active:not(:disabled){background:#F7E7E1}
 
+  /* ── 📅 가계부 기간 선택 · 많이 구매한 품목 ── */
+  .led-period{padding:15px 16px 14px}
+  .led-dates{display:flex;align-items:center;gap:7px;margin-top:11px}
+  .led-dates input{
+    flex:1 1 0;min-width:0;padding:10px 11px;border-radius:11px;border:1px solid var(--line2);
+    background:#fff;font-family:inherit;font-size:13.5px;font-weight:700;color:var(--ink);
+    -webkit-appearance:none;appearance:none;
+  }
+  .led-dates span{flex:0 0 auto;color:var(--ink3);font-weight:800;font-size:12px}
+  .led-quick{display:flex;gap:6px;margin-top:9px}
+  .led-quick button{
+    flex:1 1 0;min-width:0;padding:9px 4px;border-radius:11px;border:1px solid var(--line2);
+    background:#fff;color:var(--ink2);font-size:12.5px;font-weight:800;font-family:inherit;
+  }
+  .led-quick button.on{background:var(--accent-soft);border-color:#E4CDB6;color:#A6542F}
+  .led-range{margin:10px 0 0;font-size:11.5px;line-height:1.5;font-weight:700;color:var(--ink3);word-break:keep-all}
+  .top-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-top:1px solid #F6EDE3}
+  .top-row:first-child{border-top:0}
+  .top-rank{
+    flex:0 0 auto;width:22px;height:22px;border-radius:999px;background:#F6EEE4;
+    color:var(--ink2);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  }
+  .top-row.first .top-rank{background:var(--accent);color:#fff}
+  .top-main{flex:1 1 auto;min-width:0}
+  .top-name{font-size:13.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-meta{font-size:11px;color:var(--ink3);margin-top:2px;font-variant-numeric:tabular-nums}
+  .top-amt{flex:0 0 auto;font-size:12.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+
   /* ── 가계부 지표 카드 ──────────────────── */
   .metrics{padding:16px 16px 14px}
   .metrics .m-title{font-size:13.5px;font-weight:800;margin-bottom:2px}
@@ -851,7 +879,27 @@
 
   <!-- 가계부 · 기록 -->
   <section class="panel" id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger">
+    <div class="card metrics led-period" id="ledgerPeriod">
+      <p class="m-title">📅 기간으로 보기</p>
+      <p class="m-sub">날짜를 고르면 그동안의 구매비용·소진비용·식대와 많이 산 품목을 계산해요</p>
+      <div class="led-dates">
+        <input type="date" id="ledFrom" aria-label="시작 날짜">
+        <span>~</span>
+        <input type="date" id="ledTo" aria-label="끝 날짜">
+      </div>
+      <div class="led-quick" role="group" aria-label="빠른 기간">
+        <button type="button" data-act="led-quick" data-range="week" aria-pressed="false">이번 주</button>
+        <button type="button" data-act="led-quick" data-range="month" aria-pressed="false">이번 달</button>
+        <button type="button" data-act="led-quick" data-range="all" aria-pressed="false">전체</button>
+      </div>
+      <p class="led-range" id="ledRangeLabel"></p>
+    </div>
+
     <div class="card metrics" id="ledgerMetrics"></div>
+
+    <div class="sec-title"><h2>🛒 많이 구매한 품목</h2><span id="ledTopCount"></span></div>
+    <div class="card" id="ledgerTop" style="padding:4px 14px 8px"></div>
+
     <p class="plan-hint">새 장보기는 <b>냉장고 재고</b> 탭의 🧾 영수증으로 재고 등록에서 넣어요 · 영수증 사진·글자와 직접 입력을 한 창에서</p>
 
     <div class="sec-title"><h2>🧾 구매내역</h2><span id="ordersCount"></span></div>
@@ -1251,6 +1299,48 @@ window.MEAL_DASHBOARD = (function () {
     return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim();
   }
 
+  /* ── 품목별 구매 기록 · 가계부 기간 ──────────────────────────────────
+     예전 기록에는 품목별 구매 날짜가 따로 없어요. 남아 있는 단서(오프라인 장보기,
+     영수증으로 담은 품목의 "가게 · 12/11" 상세)로 한 번 채워 두고, 이후에는
+     영수증·직접 입력으로 넣을 때마다 기록해요. */
+  function purchasesFromRecords(saved) {
+    const rows = [], seen = {};
+    const today = todayISO();
+    (Array.isArray(saved.offline) ? saved.offline : []).forEach(function (p) {
+      const d = String(p.date || "");
+      if (!isISODate(d) || !p.name) return;
+      if (seen[p.id]) return;
+      seen[p.id] = 1;
+      rows.push({
+        id: "pu-" + p.id, orderId: p.id, name: p.name,
+        price: Number(p.price) || 0, qty: Math.max(1, Number(p.qty) || 1),
+        date: d, store: p.store || "오프라인"
+      });
+    });
+    (Array.isArray(saved.custom) ? saved.custom : []).forEach(function (it) {
+      if (!it || !it.name) return;
+      const m = String(it.detail || "").match(/(?:^|\s*·\s*)(\d{1,2})\/(\d{1,2})\s*$/);
+      if (!m) return;
+      const year = new Date().getFullYear();
+      let d = year + "-" + pad2(Number(m[1])) + "-" + pad2(Number(m[2]));
+      if (!isISODate(d)) return;
+      if (d > today) d = (year - 1) + "-" + pad2(Number(m[1])) + "-" + pad2(Number(m[2]));
+      if (!isISODate(d)) return;
+      rows.push({ id: "pu-c-" + it.id, orderId: "", name: it.name, price: Number(it.price) || 0, qty: 1, date: d, store: "" });
+    });
+    return rows;
+  }
+  function normalizeLedger(v) {
+    const src = (v && typeof v === "object") ? v : {};
+    const preset = (src.preset === "week" || src.preset === "month" || src.preset === "all" || src.preset === "custom")
+      ? src.preset : "month";
+    return {
+      preset: preset,
+      from: isISODate(src.from) ? src.from : "",
+      to: isISODate(src.to) ? src.to : ""
+    };
+  }
+
   /* ── 저장 ────────────────────────────────────────────────────────── */
   function defaultState() {
     const shop = INITIAL_DATA.shopping.map(function (s) {
@@ -1261,6 +1351,10 @@ window.MEAL_DASHBOARD = (function () {
       meals: {}, mealEdits: {}, out: {}, custom: [], shop: shop,
       favs: INITIAL_DATA.favs.slice(),
       offline: [], importedOrders: [], baseline: null,
+      /* 품목별 구매 기록(날짜 포함) — 가계부 기간별 '많이 산 품목'에 써요 */
+      purchases: [],
+      /* 가계부에서 고른 기간 — 비어 있으면 이번 달 */
+      ledger: { preset: "month", from: "", to: "" },
       /* 주간 이동 · 빈 식단 · 지운(소진) 항목 */
       weekStart: firstPlanDate(), blankMenus: false, purged: [], purgedValue: 0
     };
@@ -1287,6 +1381,8 @@ window.MEAL_DASHBOARD = (function () {
       favs: Array.isArray(saved.favs) ? saved.favs : def.favs,
       offline: Array.isArray(saved.offline) ? saved.offline : [],
       importedOrders: Array.isArray(saved.importedOrders) ? saved.importedOrders : [],
+      purchases: Array.isArray(saved.purchases) ? saved.purchases : purchasesFromRecords(saved),
+      ledger: normalizeLedger(saved.ledger),
       baseline: saved.baseline || null,
       weekStart: isISODate(saved.weekStart) ? saved.weekStart : def.weekStart,
       blankMenus: !!saved.blankMenus,
@@ -1867,28 +1963,198 @@ window.MEAL_DASHBOARD = (function () {
   }
 
   /* ── 가계부(지표·오프라인·구매내역) ───────────────────────────────── */
+  /* ── 기간(날짜 범위) 계산 ─────────────────────────────────────────── */
+  function monthStartISO(iso) {
+    const dt = parseISO(iso) || new Date();
+    return dt.getFullYear() + "-" + pad2(dt.getMonth() + 1) + "-01";
+  }
+  function monthEndISO(iso) {
+    const dt = parseISO(iso) || new Date();
+    return isoOf(new Date(dt.getFullYear(), dt.getMonth() + 1, 0));
+  }
+  function daysBetween(a, b) {
+    const A = parseISO(a), B = parseISO(b);
+    if (!A || !B) return 1;
+    return Math.max(1, Math.round((B - A) / 86400000) + 1);
+  }
+  function inRange(date, p) {
+    const d = String(date || "");
+    if (!isISODate(d)) return false;
+    if (p && p.all) return true;
+    return d >= p.from && d <= p.to;
+  }
+  function earliestRecordDate() {
+    let min = "";
+    allOrders().forEach(function (o) { const d = String(o.date || ""); if (isISODate(d) && (!min || d < min)) min = d; });
+    (state.purchases || []).forEach(function (x) { const d = String(x.date || ""); if (isISODate(d) && (!min || d < min)) min = d; });
+    return min || todayISO();
+  }
+  /* 지금 고른 기간 — state.ledger에 남겨 두고, 비어 있으면 이번 달로 봐요 */
+  function ledgerPeriod() {
+    const today = todayISO();
+    const saved = state.ledger || {};
+    const preset = (saved.preset === "week" || saved.preset === "all" || saved.preset === "custom" || saved.preset === "month")
+      ? saved.preset : "month";
+    let from = isISODate(saved.from) ? saved.from : "";
+    let to = isISODate(saved.to) ? saved.to : "";
+    if (!from || !to) {
+      if (preset === "week") { from = mondayOf(today); to = addDaysISO(from, 6); }
+      else { from = monthStartISO(today); to = monthEndISO(today); }
+    }
+    if (preset === "all") {
+      from = earliestRecordDate();
+      if (to < from) to = today;
+    }
+    if (from > to) { const t = from; from = to; to = t; }
+    return { from: from, to: to, preset: preset, all: preset === "all" };
+  }
+  function periodOrders(p) {
+    return allOrders().filter(function (o) { return inRange(o.date, p); });
+  }
+  function periodPurchases(p) {
+    return (state.purchases || []).filter(function (x) { return inRange(x.date, p); });
+  }
+  /* 재료를 소진했다고 표시한 날 — 예전 기록은 구매한 날로 대신해요 */
+  function consumedOn(id, it) {
+    const o = state.out[id];
+    if (o === true) {
+      if (it && it.offlineId) {
+        const rec = state.offline.filter(function (p) { return p.id === it.offlineId; })[0];
+        if (rec && isISODate(rec.date)) return rec.date;
+      }
+      const nm = keyName(it ? it.name : "");
+      const line = (state.purchases || []).filter(function (x) { return keyName(x.name) === nm; })[0];
+      return (line && isISODate(line.date)) ? line.date : "";
+    }
+    return (typeof o === "string" && isISODate(o)) ? o : "";
+  }
+  function periodStats(p) {
+    const orders = periodOrders(p);
+    let onlineTotal = 0, offlineTotal = 0;
+    orders.forEach(function (o) {
+      if (o.kind === "offline") offlineTotal += Number(o.paid) || 0;
+      else onlineTotal += Number(o.paid) || 0;
+    });
+    const totalCost = onlineTotal + offlineTotal;
+    let spent = 0, remaining = 0, undated = 0;
+    inventoryAll().forEach(function (it) {
+      const v = Number(it.price) || 0;
+      if (invOwned(it.id)) { remaining += v; return; }
+      const d = consumedOn(it.id, it);
+      if (!d) { undated += v; return; }
+      if (p.all || inRange(d, p)) spent += v;
+    });
+    /* 지운(소진) 항목의 누적 금액은 날짜가 없어 '전체'에서만 더해요 */
+    if (p.all) spent += undated + (Number(state.purgedValue) || 0);
+    let doneMeals = 0;
+    Object.keys(state.meals || {}).forEach(function (k) {
+      if (!state.meals[k]) return;
+      const d = String(k).split("|")[0];
+      if (p.all || inRange(d, p)) doneMeals++;
+    });
+    const days = daysBetween(p.from, p.to);
+    const meals = days * 4;
+    const family = INITIAL_DATA.meta.familySize || 4;
+    const perMealPlan = meals ? totalCost / meals : 0;
+    return {
+      orders: orders, onlineTotal: onlineTotal, offlineTotal: offlineTotal, totalCost: totalCost,
+      spent: spent, remaining: remaining, undated: undated, doneMeals: doneMeals,
+      days: days, meals: meals, perMealPlan: perMealPlan, perMealPlanPerson: perMealPlan / family,
+      perMealSpent: doneMeals ? spent / doneMeals : null, family: family
+    };
+  }
+  /* 기간 안에서 여러 번 산 품목 — 횟수 → 금액 순서로 위에서 5개 */
+  function periodTop(p) {
+    const map = {}, keys = [];
+    periodPurchases(p).forEach(function (x) {
+      const nm = cleanLine(x.name);
+      if (!nm) return;
+      const k = keyName(nm);
+      if (!map[k]) { map[k] = { name: nm, count: 0, qty: 0, amount: 0 }; keys.push(k); }
+      map[k].count++;
+      map[k].qty += Math.max(1, Number(x.qty) || 1);
+      map[k].amount += Number(x.price) || 0;
+    });
+    return keys.map(function (k) { return map[k]; }).sort(function (a, b) {
+      return (b.count - a.count) || (b.amount - a.amount);
+    }).slice(0, 5);
+  }
+  function setLedgerQuick(range) {
+    const today = todayISO();
+    let from = "", to = "", preset = "month";
+    if (range === "week") { from = mondayOf(today); to = addDaysISO(from, 6); preset = "week"; }
+    else if (range === "all") { from = earliestRecordDate(); to = today; preset = "all"; }
+    else { from = monthStartISO(today); to = monthEndISO(today); preset = "month"; }
+    state.ledger = { preset: preset, from: from, to: to };
+    saveState();
+    renderLedger();
+  }
+  function renderTop(p, top) {
+    const box = document.getElementById("ledgerTop");
+    if (!box) return;
+    const cnt = document.getElementById("ledTopCount");
+    if (cnt) cnt.textContent = top.length ? "많이 산 순서" : "";
+    if (!top.length) {
+      const any = periodOrders(p).length > 0;
+      box.innerHTML = '<p class="empty">' +
+        (any
+          ? "이 기간 구매는 품목 이름이 남아 있지 않아요.<br>영수증 등록·직접 입력으로 넣은 것부터 품목별로 쌓여요."
+          : "이 기간에 구매 기록이 없어요.<br>영수증이나 직접 입력으로 장보기를 넣으면 여기에 쌓여요.") +
+        "</p>";
+      return;
+    }
+    box.innerHTML = top.map(function (t, i) {
+      return '<div class="top-row' + (i === 0 ? " first" : "") + '">' +
+          '<span class="top-rank">' + (i + 1) + "</span>" +
+          '<div class="top-main"><p class="top-name">' + esc(t.name) + "</p>" +
+            '<p class="top-meta">' + num(t.count) + "회" + (t.qty > t.count ? " · " + num(t.qty) + "개" : "") + " 샀어요</p></div>" +
+          '<span class="top-amt">' + num(t.amount) + "원</span>" +
+        "</div>";
+    }).join("");
+  }
   function renderMetrics() {
-    const c = costSummary();
+    const p = ledgerPeriod();
+    const c = periodStats(p);
+    const label = shortDate(p.from) + " – " + shortDate(p.to);
+    const fromEl = document.getElementById("ledFrom"), toEl = document.getElementById("ledTo");
+    if (fromEl && fromEl.value !== p.from) fromEl.value = p.from;
+    if (toEl && toEl.value !== p.to) toEl.value = p.to;
+    const rangeEl = document.getElementById("ledRangeLabel");
+    if (rangeEl) {
+      rangeEl.textContent = label + " · 구매내역 " + num(c.orders.length) + "건" +
+        (c.undated && !p.all ? " · 날짜를 모르는 예전 소진 " + num(c.undated) + "원은 '전체'에 들어가요" : "");
+    }
+    const quick = document.querySelectorAll ? document.querySelectorAll("#ledgerPeriod .led-quick button") : [];
+    for (let i = 0; i < quick.length; i++) {
+      const on = quick[i].getAttribute("data-range") === p.preset;
+      quick[i].className = on ? "on" : "";
+      quick[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
     const spentPer = c.perMealSpent;
     document.getElementById("ledgerMetrics").innerHTML =
-      '<p class="m-title">이번 주 지표</p>' +
-      '<p class="m-sub">' + esc(weekRange().label) + " · " + esc(INITIAL_DATA.meta.family) + " 기준</p>" +
+      '<p class="m-title">' + esc(label) + " 지표</p>" +
+      '<p class="m-sub">' + esc(INITIAL_DATA.meta.family) + " · 고른 기간 " + c.days + "일 기준</p>" +
       '<div class="mgrid">' +
         '<div class="mcell hero"><span class="k">총 구매비용</span><b>' + num(c.totalCost) + "<i>원</i></b>" +
-          '<p class="sub">온라인 <b>' + num(c.onlineTotal) + "</b>원 + 오프라인 <b>" + num(c.offlineTotal) + "</b>원</p></div>" +
+          '<p class="sub">온라인 ' + num(c.onlineTotal) + "원 · 오프라인 " + num(c.offlineTotal) + "원 · 구매 " + num(c.orders.length) + "건</p></div>" +
         '<div class="mcell"><span class="k">소진비용</span><b>' + num(c.spent) + "<i>원</i></b>" +
-          '<p class="sub">냉장고에 남은 재고 <b>' + num(c.remaining) + "</b>원</p></div>" +
-        '<div class="mcell"><span class="k">평균식대 · 끼니당</span><b>' + num(Math.round(c.perMealPlan)) + "<i>원</i></b>" +
-          '<p class="sub">총 구매비용 ÷ 계획 ' + c.plannedMeals + "끼 · 1인당 <b>" + num(Math.round(c.perMealPlanPerson)) + "</b>원</p></div>" +
-        '<div class="mcell"><span class="k">평균식대 · 실제 소진</span><b>' + (spentPer == null ? "-" : num(Math.round(spentPer)) + "<i>원</i>") + "</b>" +
+          '<p class="sub">지금 냉장고에 남은 재고 <b>' + num(c.remaining) + "</b>원</p></div>" +
+        '<div class="mcell"><span class="k">끼니당 식대</span><b>' + num(Math.round(c.perMealPlan)) + "<i>원</i></b>" +
+          '<p class="sub">총 구매비용 ÷ ' + c.days + "일 × 4끼 = " + c.meals + "끼 · 1인당 <b>" + num(Math.round(c.perMealPlanPerson)) + "</b>원</p></div>" +
+        '<div class="mcell"><span class="k">실제 소진 식대</span><b>' + (spentPer == null ? "-" : num(Math.round(spentPer)) + "<i>원</i>") + "</b>" +
           (spentPer == null
-            ? '<p class="sub">소진 완료한 끼니를 체크하면 계산돼요</p>'
-            : '<p class="sub">소진비용 ÷ 완료 ' + c.doneMeals + "끼 · 1인당 <b>" + num(Math.round(c.perMealSpentPerson)) + "</b>원</p>") + "</div>" +
+            ? '<p class="sub">이 기간에 완료 표시한 끼니가 없어요</p>'
+            : '<p class="sub">소진비용 ÷ 완료 ' + c.doneMeals + "끼</p>") + "</div>" +
       "</div>";
+    renderTop(p, periodTop(p));
   }
   function renderOrders() {
-    const orders = allOrders();
+    const orders = periodOrders(ledgerPeriod());
     document.getElementById("ordersCount").textContent = num(orders.length) + "건";
+    if (!orders.length) {
+      document.getElementById("ordersCard").innerHTML = '<p class="empty">이 기간에 구매내역이 없어요.<br>위에서 기간을 넓히거나 다른 날짜를 골라 보세요.</p>';
+      return;
+    }
     document.getElementById("ordersCard").innerHTML = orders.map(function (o) {
       const kindTag = o.kind === "offline" ? '<span class="tag off">오프라인</span>' : (o.imported ? '<span class="tag imp">가져옴</span>' : "");
       const name = o.kind === "offline" ? esc(o.name) : esc(o.store);
@@ -2053,7 +2319,7 @@ window.MEAL_DASHBOARD = (function () {
   }
   function toggleInv(id) {
     if (state.out[id]) delete state.out[id];
-    else state.out[id] = true;
+    else state.out[id] = todayISO();      /* 소진 표시한 날 — 기간별 소진비용 계산에 써요 */
     saveState();
     renderInvList();
     renderLedger();
@@ -2118,6 +2384,12 @@ window.MEAL_DASHBOARD = (function () {
   /* ── 동작: 오프라인 장보기 ───────────────────────────────────────── */
   function addOffline(rec) {
     state.offline.push(rec);
+    state.purchases = state.purchases || [];
+    state.purchases.push({
+      id: uid("pu"), orderId: rec.id, name: rec.name,
+      price: Number(rec.price) || 0, qty: Math.max(1, Number(rec.qty) || 1),
+      date: rec.date, store: rec.store || "오프라인"
+    });
     const dup = inventoryAll().some(function (it) { return keyName(it.name) === keyName(rec.name); });
     let stockAdded = false;
     if (!(rec.skipDup && dup)) {
@@ -2151,6 +2423,8 @@ window.MEAL_DASHBOARD = (function () {
     } else {
       state.importedOrders = state.importedOrders.filter(function (o) { return o.id !== id; });
     }
+    /* 구매내역을 지우면 그 주문의 품목별 구매 기록도 함께 지워요 */
+    state.purchases = (state.purchases || []).filter(function (x) { return x.orderId !== id; });
     saveState();
     renderLedger();
     renderInventory();
@@ -2873,12 +3147,24 @@ window.MEAL_DASHBOARD = (function () {
       existing[keyName(name)] = true;
       added++;
     });
+    let orderId = "";
     if (total > 0) {                     /* 금액이 비어 있으면 0원짜리 가계부 줄은 만들지 않아요 */
+      orderId = uid("o");
       state.importedOrders.push({
-        id: uid("o"), store: store, date: date, label: "영수증 장보기",
+        id: orderId, store: store, date: date, label: "영수증 장보기",
         count: rows.length, paid: total
       });
     }
+    /* 품목별 구매 기록 — 기간별 '많이 산 품목' 계산에 써요 */
+    state.purchases = state.purchases || [];
+    rows.forEach(function (r) {
+      const nm = cleanLine(r.name);
+      if (!nm) return;
+      state.purchases.push({
+        id: uid("pu"), orderId: orderId, name: nm,
+        price: Math.round(Number(r.price) || 0), qty: 1, date: date, store: store
+      });
+    });
     saveState();                        /* 계정 로그인 상태면 여기서 클라우드 동기화도 함께 걸려요 */
     pasteRows = [];
     pasteNameOnly = false;
@@ -2973,6 +3259,8 @@ window.MEAL_DASHBOARD = (function () {
         if (Array.isArray(payload.custom)) state.custom = payload.custom;
         if (Array.isArray(payload.importedOrders)) state.importedOrders = payload.importedOrders;
         if (Array.isArray(payload.offline)) state.offline = payload.offline;
+        if (Array.isArray(payload.purchases)) state.purchases = payload.purchases;
+        if (payload.ledger) state.ledger = normalizeLedger(payload.ledger);
         if (Array.isArray(payload.favs)) state.favs = payload.favs;
         if (isISODate(payload.weekStart)) state.weekStart = payload.weekStart;
         if (typeof payload.blankMenus === "boolean") state.blankMenus = payload.blankMenus;
@@ -3019,6 +3307,7 @@ window.MEAL_DASHBOARD = (function () {
         meals: state.meals, out: state.out, custom: state.custom,
         offline: state.offline, favs: state.favs,
         importedOrders: state.importedOrders,
+        purchases: state.purchases || [], ledger: state.ledger || null,
         weekStart: weekStartISO(), blankMenus: !!state.blankMenus,
         purged: state.purged || [], purgedValue: Number(state.purgedValue) || 0
       }
@@ -3662,6 +3951,7 @@ window.MEAL_DASHBOARD = (function () {
       renderCartMall();
     }
     else if (act === "order-del") { deleteOrder(el.getAttribute("data-id")); }
+    else if (act === "led-quick") { setLedgerQuick(el.getAttribute("data-range")); }
     else if (act === "import-file") { document.getElementById("importFile").click(); }
     else if (act === "export-json") { doExport(); }
     else if (act === "export-file") { downloadExport(); }
@@ -3773,6 +4063,26 @@ window.MEAL_DASHBOARD = (function () {
           esc(rec.name) + " " + num(rec.price) + "원을 넣었어요" +
           (added ? " · 냉장고에도 담았어요" : " · 이미 재고에 있어 냉장고는 그대로"), true);
         toast("장보기 내역에 " + rec.name + " " + num(rec.price) + "원을 넣었어요");
+      });
+    }
+    /* 가계부 기간 — 날짜를 직접 고르면 그 기간으로 계산해요 */
+    const ledFrom = document.getElementById("ledFrom");
+    const ledTo = document.getElementById("ledTo");
+    const setLedgerRange = function (from, to) {
+      state.ledger = { preset: "custom", from: from, to: to };
+      saveState();
+      renderLedger();
+    };
+    if (ledFrom) {
+      ledFrom.addEventListener("change", function () {
+        const p = ledgerPeriod();
+        setLedgerRange(isISODate(ledFrom.value) ? ledFrom.value : p.from, p.to);
+      });
+    }
+    if (ledTo) {
+      ledTo.addEventListener("change", function () {
+        const p = ledgerPeriod();
+        setLedgerRange(p.from, isISODate(ledTo.value) ? ledTo.value : p.to);
       });
     }
     const fileInput = document.getElementById("importFile");
@@ -3900,6 +4210,8 @@ window.MEAL_DASHBOARD = (function () {
       favs: st.favs || [],
       offline: st.offline || [],
       importedOrders: st.importedOrders || [],
+      purchases: st.purchases || [],
+      ledger: st.ledger || { preset: "month", from: "", to: "" },
       baseline: st.baseline || null,
       weekStart: st.weekStart || "",
       blankMenus: !!st.blankMenus,
