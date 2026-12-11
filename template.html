@@ -2115,9 +2115,11 @@ window.MEAL_DASHBOARD = (function () {
     const p = ledgerPeriod();
     const c = periodStats(p);
     const label = shortDate(p.from) + " – " + shortDate(p.to);
+    /* 날짜 칸을 직접 고치는 중에는 값을 되돌려 쓰지 않아요(타이핑이 끊기지 않게) */
+    const editing = document.activeElement;
     const fromEl = document.getElementById("ledFrom"), toEl = document.getElementById("ledTo");
-    if (fromEl && fromEl.value !== p.from) fromEl.value = p.from;
-    if (toEl && toEl.value !== p.to) toEl.value = p.to;
+    if (fromEl && fromEl !== editing && fromEl.value !== p.from) fromEl.value = p.from;
+    if (toEl && toEl !== editing && toEl.value !== p.to) toEl.value = p.to;
     const rangeEl = document.getElementById("ledRangeLabel");
     if (rangeEl) {
       rangeEl.textContent = label + " · 구매내역 " + num(c.orders.length) + "건" +
