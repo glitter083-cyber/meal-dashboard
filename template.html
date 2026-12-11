@@ -1217,7 +1217,10 @@ window.MEAL_DASHBOARD = (function () {
     return INITIAL_DATA.mealPlan.length ? INITIAL_DATA.mealPlan[0].date : todayISO();
   }
   function weekStartISO() {
-    return (state && isISODate(state.weekStart)) ? state.weekStart : firstPlanDate();
+    const s = (state && isISODate(state.weekStart)) ? state.weekStart : "";
+    /* 이번 주 식단은 월요일부터 시작해요 — 월요일이 아닌 날짜가 저장돼 있으면 이번 주 월요일로 맞춰요 */
+    if (s && parseISO(s) && parseISO(s).getDay() === 1) return s;
+    return firstPlanDate();
   }
   function num(n) {
     const v = String(Math.round(Number(n) || 0));
@@ -3422,8 +3425,8 @@ window.MEAL_DASHBOARD = (function () {
   function init() {
     state = loadState();
     localSig = cloudSig(state);
-    ui.tab = state.tab || "meals";
-    if (TABS.indexOf(ui.tab) < 0) ui.tab = "meals";
+    /* 처음 화면은 언제나 [주간 식단] — 마지막에 보던 탭이 다른 곳이어도 식단부터 보여 줘요 */
+    ui.tab = "meals";
 
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", function (e) {

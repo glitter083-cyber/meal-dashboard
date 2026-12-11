@@ -826,7 +826,7 @@
       <button type="button" class="on" data-act="cart-mall" data-mall="emart" aria-pressed="true">이마트몰</button>
       <button type="button" data-act="cart-mall" data-mall="coupang" aria-pressed="false">쿠팡</button>
     </div>
-    <button class="cart-btn" type="button" id="cartBtn" data-act="cart-copy">🛒 동동이에게 이마트몰 장바구니 담기 요청 복사</button>
+    <button class="cart-btn" type="button" id="cartBtn" data-act="cart-copy">🛒 장보기 목록 요청 문구 복사</button>
     <p class="cart-hint" id="cartHint"></p>
     <textarea class="data-area" id="cartArea" style="display:none" aria-label="장바구니 요청 문구"></textarea>
     <button class="wide-ghost" type="button" id="shopClear" data-act="shop-clear">구매 완료 항목 정리</button>
@@ -866,7 +866,7 @@
     <div class="card data-card" id="dataCard">
       <p class="data-title">📂 저장해 둔 기록 불러오기</p>
       <p class="data-sub">
-        동동이가 보내 준 기록 파일이나, 전에 <b>💾 내 기록 파일로 저장</b>으로 받아 둔 파일을 고르면
+        전에 <b>💾 내 기록 파일로 저장</b>으로 받아 둔 파일을 고르면
         식단·냉장고·장볼 목록·구매내역이 그대로 되살아나요.
       </p>
       <div class="btn-row">
@@ -940,7 +940,7 @@
       <button class="paste-ex-btn" type="button" data-act="paste-example">붙여넣기 예시 보기</button>
     </div>
     <div class="paste-example" id="pasteExample" hidden>2026-12-11 19:42
-이마트 월계점
+이마트
 사업자등록번호 123-45-67890
 TEL 02-123-4567
 
@@ -1062,44 +1062,45 @@ TEL 02-123-4567
    - 새 장보기 내역으로 갈아끼우는 방법은 세 가지입니다.
      0) [냉장고 재고]·[가계부] 탭 → 🧾 영수증으로 재고 등록
         (영수증 사진 판독 · 글자 붙여넣기 → 품목명·가격·분류 자동 인식)
-     2) [가계부] 탭 → 📂 저장한 기록 불러오기 (동동이가 보내 준 기록 파일)
+     2) [가계부] 탭 → 📂 저장한 기록 불러오기 (전에 저장해 둔 기록 파일)
      3) 아래 INITIAL_DATA를 직접 고치고 version을 새 날짜로 바꾼 뒤 [↺ 초기화]
    ========================================================================= */
 window.MEAL_DASHBOARD = (function () {
   "use strict";
 
   const INITIAL_DATA = {
-    /* 데이터 판(버전) — INITIAL_DATA를 갈아끼울 때 이 값도 함께 바꿔 주세요 */
+    /* 데이터 판(버전) — 저장된 기록과 맞춰 보는 값이에요.
+       이 값을 바꾸면 저장된 기록(이 폰·계정)이 새 판으로 초기화되므로,
+       화면 문구만 바꿀 때는 그대로 둡니다. */
     version: "2026-12-09",
 
     meta: {
-      owner: "전아람",
-      family: "성인 2 + 초등 2 (4인)",
+      owner: "",
+      family: "우리 가족",
       familySize: 4,
-      weekLabel: "12월 9일 ~ 12월 15일",
-      note: "2026-12-09 (수) 이마트몰 월계점 주간배송 기준"
+      weekLabel: "이번 주",
+      note: ""
     },
 
-    /* ── 주문 요약 (장보기 요약 탭 영수증) ───────────────────────────────
-       결제정보에 적힌 그대로: 주문금액 242,990 − 상품할인 34,671 − 쿠폰할인 10,000
-       − 포인트·지원금 11,213 = 총 결제 187,106원 (현대카드).
-       receipt 의 할인 칸에는 상품할인과 쿠폰할인을 합쳐 넣고, 포인트는 지원금 칸에 넣어요. */
+    /* ── 주문 요약 — 처음엔 비어 있어요 ───────────────────────────────────
+       [냉장고 재고]·[가계부] 탭에서 🧾 영수증으로 장보기를 등록하면
+       그 주문이 여기에 표시되고, 등록 전에는 0원 · 0건으로 보여요. */
     order: {
-      store: "이마트몰 월계점",
-      kind: "주간배송",
-      orderedAt: "2026-12-09",          /* YYYY-MM-DD */
-      orderedAtLabel: "2026년 12월 9일 (수)",
+      store: "",
+      kind: "",
+      orderedAt: "",
+      orderedAtLabel: "",
       deliveryTime: "",
       deliveryLabel: "",
-      count: 40,                        /* 담은 품목 수 */
-      subtotal: 242990,                 /* 주문금액 */
-      discount: 44671,                  /* 상품할인 34,671 + 쿠폰할인 10,000 */
-      support: 11213,                   /* SSG MONEY 11,096 + 장보기지원금 117 */
-      paid: 187106,                     /* 실결제 (현대카드) */
-      payMethod: "현대카드",
-      cardDiscount: 0,                  /* 카드 청구할인 안내 없음 */
+      count: 0,
+      subtotal: 0,
+      discount: 0,
+      support: 0,
+      paid: 0,
+      payMethod: "",
+      cardDiscount: 0,
       cardDiscountRate: 0,
-      earn: 13070                       /* 쓱7클럽 장보기 적립 (예정) */
+      earn: 0
     },
 
     /* ── 카테고리 ───────────────────────────────────────────────────── */
@@ -1110,140 +1111,40 @@ window.MEAL_DASHBOARD = (function () {
       { id: "snack",  name: "간식",             short: "간식",   color: "#8A6FA8" }
     ],
 
-    /* ── 구매 품목 40건 (냉장고 재고 초기값) ───────────────────────────
-       2026-12-09 주문 20261209-BEA52A · 판매가격은 주문서의 품목별 금액 그대로예요. */
-    inventory: [
-      /* 육류·계란 */
-      { id: "mt1", cat: "meat", name: "알찬란 30구 (L)", detail: "1560g", price: 7108 },
-      { id: "mt2", cat: "meat", name: "노브랜드 냉동차돌박이 바로구이", detail: "600g", price: 13849 },
-      { id: "mt3", cat: "meat", name: "호주산 갈비살 구이", detail: "100g×3", price: 14355 },
-      { id: "mt4", cat: "meat", name: "브랜드한우 사태 1++(9)등급", detail: "100g×3", price: 17053 },
-      { id: "mt5", cat: "meat", name: "국내산 뒷다리 불고기용", detail: "100g×6", price: 5443 },
-      /* 채소·두부·과일 */
-      { id: "fr1", cat: "fresh", name: "5K프라이스 국산콩 맛있는 순두부", detail: "350g×2", price: 1815 },
-      { id: "fr2", cat: "fresh", name: "참타리 버섯", detail: "1팩", price: 1265 },
-      { id: "fr3", cat: "fresh", name: "대추방울토마토", detail: "1kg", price: 6461 },
-      { id: "fr4", cat: "fresh", name: "더달콤 스테비아 대추방울토마토", detail: "550g×2", price: 7955 },
-      { id: "fr5", cat: "fresh", name: "에콰도르산 달콤 바나나", detail: "1kg×2", price: 4773 },
-      { id: "fr6", cat: "fresh", name: "해풍맞은 시금치", detail: "1단", price: 3684 },
-      { id: "fr7", cat: "fresh", name: "오이맛고추", detail: "1봉", price: 2296 },
-      { id: "fr8", cat: "fresh", name: "감자", detail: "1kg", price: 3684 },
-      { id: "fr9", cat: "fresh", name: "무", detail: "1개", price: 1833 },
-      { id: "fr10", cat: "fresh", name: "청정원 국산콩 전주콩나물", detail: "340g+60g", price: 2296 },
-      { id: "fr11", cat: "fresh", name: "한끼에 하나씩 양배추", detail: "1통", price: 1984 },
-      { id: "fr12", cat: "fresh", name: "애호박", detail: "2개", price: 2560 },
-      { id: "fr13", cat: "fresh", name: "양파", detail: "1.8kg", price: 4980 },
-      /* 간편·양념·면류 */
-      { id: "pt1", cat: "pantry", name: "복음자리 45도 딸기잼", detail: "350g", price: 6090 },
-      { id: "pt2", cat: "pantry", name: "오뚜기 토마토케찹", detail: "500g", price: 3592 },
-      { id: "pt3", cat: "pantry", name: "크라비 맛살", detail: "150g", price: 1741 },
-      { id: "pt4", cat: "pantry", name: "고래사어묵 모듬국탕어묵", detail: "432g", price: 7389 },
-      { id: "pt5", cat: "pantry", name: "오뚜기 굴진짬뽕", detail: "4입", price: 4565 },
-      { id: "pt6", cat: "pantry", name: "농심 올리브 짜파게티", detail: "5입", price: 4906 },
-      { id: "pt7", cat: "pantry", name: "오뚜기 열라면", detail: "5입", price: 3291 },
-      { id: "pt8", cat: "pantry", name: "다담 순두부 찌개양념", detail: "140g", price: 2389 },
-      { id: "pt9", cat: "pantry", name: "다담 정통 된장찌개 양념", detail: "140g", price: 2389 },
-      { id: "pt10", cat: "pantry", name: "다담 차돌순두부찌개 양념", detail: "130g", price: 2389 },
-      { id: "pt11", cat: "pantry", name: "카레여왕 마늘양파", detail: "108g", price: 4350 },
-      { id: "pt12", cat: "pantry", name: "카레여왕 망고바나나", detail: "108g", price: 4350 },
-      { id: "pt13", cat: "pantry", name: "백설 핫케익 믹스", detail: "1kg", price: 4147 },
-      { id: "pt14", cat: "pantry", name: "백설 올리고당", detail: "1.2kg", price: 6480 },
-      { id: "pt15", cat: "pantry", name: "청정원 물엿", detail: "1.2kg", price: 3970 },
-      /* 간식 */
-      { id: "sn1", cat: "snack", name: "아이스 꿀바삭고구마", detail: "160g", price: 6461 },
-      { id: "sn2", cat: "snack", name: "피코크 화이트초콜릿 버터비스킷", detail: "150g", price: 3406 },
-      { id: "sn3", cat: "snack", name: "오리온 황치즈칩 쿠키", detail: "256g", price: 3184 },
-      { id: "sn4", cat: "snack", name: "롯데 엄마손파이", detail: "254g", price: 4609 },
-      { id: "sn5", cat: "snack", name: "농심 불오징어집 오징어볶음맛", detail: "100g", price: 2083 },
-      { id: "sn6", cat: "snack", name: "오리온 촉촉한초코칩", detail: "320g", price: 4147 },
-      { id: "sn7", cat: "snack", name: "동서 포스트 크리치오 마시멜로", detail: "400g", price: 8880 }
-    ],
+    /* ── 냉장고 재고 — 처음엔 비어 있어요 ────────────────────────────────
+       영수증을 등록하거나 새 재료를 추가하면 이 목록이 채워집니다. */
+    inventory: [],
 
-    /* ── 이번 주 식단 (2026-12-09 수 ~ 12-15 화) ─────────────────────────
-       월~일 7일 × 네 칸(아침 / 점심 / 저녁 / 간식) = 28칸.
-       meals[].slot 은 "아침" / "점심" / "저녁" / "간식" 중 하나이고,
-       그날 필요 없는 칸은 ✏️로 비워 두면 됩니다.
-       12/9(수)는 새 장보기 전이라 냉장고에 남은 재료로, 12/10(목)부터는 새로 산 재료로 짰어요. */
-    mealPlan: [
-      {
-        date: "2026-12-09", day: "수",
-        meals: [
-          { slot: "아침", text: "계란후라이 + 밥 + 남은 반찬" },
-          { slot: "점심", text: "냉장고 남은 재료로 간단 국 + 밥", detail: "아이 둘은 급식 · 성인 2인" },
-          { slot: "저녁", text: "냉장고 정리 찌개 (남은 채소·두부) + 계란말이" },
-          { slot: "간식", text: "남은 과일 + 집에 있던 과자" }
-        ]
-      },
-      {
-        date: "2026-12-10", day: "목",
-        meals: [
-          { slot: "아침", text: "핫케익 믹스 팬케이크 + 바나나", detail: "올리고당 시럽 · 아이들 등원 전" },
-          { slot: "점심", text: "어묵국 + 밥 + 오이맛고추 무침", detail: "고래사어묵 432g 중 절반 사용" },
-          { slot: "저녁", text: "차돌순두부찌개 (차돌박이 300g·순두부 1·다담 차돌순두부양념) + 시금치무침" },
-          { slot: "간식", text: "방울토마토 + 엄마손파이" }
-        ]
-      },
-      {
-        date: "2026-12-11", day: "금",
-        meals: [
-          { slot: "아침", text: "계란찜 + 어묵볶음 + 밥" },
-          { slot: "점심", text: "카레여왕 마늘양파 카레 (감자·양파·애호박) + 밥", detail: "아이 둘은 급식 · 성인 2인" },
-          { slot: "저녁", text: "한우 사태 장조림 (300g) + 감자조림 + 양배추쌈" },
-          { slot: "간식", text: "촉촉한초코칩 + 바나나" }
-        ]
-      },
-      {
-        date: "2026-12-12", day: "토",
-        meals: [
-          { slot: "아침", text: "시금치 계란볶음 + 어묵국 + 밥" },
-          { slot: "점심", text: "짜파게티 + 계란후라이 + 오이맛고추", detail: "주말 점심 · 아이들 좋아하는 메뉴" },
-          { slot: "저녁", text: "호주산 갈비살 구이 (300g) + 양배추쌈 + 콩나물국" },
-          { slot: "간식", text: "아이스 꿀바삭고구마 + 대추방울토마토" }
-        ]
-      },
-      {
-        date: "2026-12-13", day: "일",
-        meals: [
-          { slot: "아침", text: "핫케익 믹스 팬케이크 + 바나나" },
-          { slot: "점심", text: "참타리버섯 계란볶음밥 + 맛살 + 케찹" },
-          { slot: "저녁", text: "소불고기 버섯전골 (뒷다리 300g·참타리버섯·양배추·양파) + 밥" },
-          { slot: "간식", text: "딸기잼 토스트 + 방울토마토" }
-        ]
-      },
-      {
-        date: "2026-12-14", day: "월",
-        meals: [
-          { slot: "아침", text: "계란후라이 + 딸기잼 토스트 + 바나나" },
-          { slot: "점심", text: "굴진짬뽕 + 계란후라이", detail: "성인 2인 · 아이 둘은 급식" },
-          { slot: "저녁", text: "카레여왕 망고바나나 카레 + 밥 + 애호박" },
-          { slot: "간식", text: "엄마손파이 + 바나나" }
-        ]
-      },
-      {
-        date: "2026-12-15", day: "화",
-        meals: [
-          { slot: "아침", text: "계란찜 + 어묵볶음 + 밥" },
-          { slot: "점심", text: "된장찌개 (다담 된장찌개양념·무·양파·애호박) + 밥", detail: "아이 둘은 급식 · 성인 2인" },
-          { slot: "저녁", text: "뒷다리 불고기 남은 것으로 소불고기 덮밥 + 계란후라이" },
-          { slot: "간식", text: "마시멜로 초코 + 남은 과자 정리" }
-        ]
-      }
-    ],
+    /* ── 이번 주 식단 — 이번 주 월~일 28칸, 메뉴는 비어 있어요 ────────────
+       끼니 옆 ✏️를 눌러 메뉴를 적거나, [🍳 이 재고로 주간 식단 짜기]로 채워요. */
+    mealPlan: emptyWeekPlan(),
 
-    /* ── 더 살 것 (장볼 목록 초기값) ─────────────────────────────────────
-       12/09 주문에 없던 것만 담았어요. */
-    shopping: [
-      { id: "sh1", name: "우유", note: "팬케이크·간식 · 필수" },
-      { id: "sh2", name: "대파", note: "국·찌개·볶음 기본" },
-      { id: "sh3", name: "깐마늘", note: "찌개·볶음 양념" },
-      { id: "sh4", name: "김치", note: "떨어졌을 때" },
-      { id: "sh5", name: "김", note: "계란밥·주먹밥용" }
-    ],
+    /* ── 더 살 것(장볼 목록) — 처음엔 비어 있어요 ──────────────────────── */
+    shopping: [],
 
-    /* ── 자주구매(★) 기본 지정 — 품목 id 기준 ──────────────────────────
-       (계란·차돌박이·순두부·바나나·양파 + 장볼 목록의 우유·대파) */
-    favs: ["mt1", "mt2", "fr1", "fr5", "fr13", "sh1", "sh2"]
+    /* ── 자주구매(★) — 직접 ★를 누른 품목만 담겨요 ─────────────────────── */
+    favs: []
   };
+
+  /* 이번 주(월~일) 빈 식단 틀을 만들어요. 화면을 열 때마다 이번 주 날짜로 잡혀요.
+     WEEKDAYS 는 아래에서 선언되므로 여기서는 요일 이름을 따로 적었어요. */
+  function emptyWeekPlan() {
+    const names = ["일", "월", "화", "수", "목", "금", "토"];
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const plan = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      plan.push({
+        date: isoOf(d),
+        day: names[d.getDay()],
+        meals: ["아침", "점심", "저녁", "간식"].map(function (slot) {
+          return { slot: slot, text: "" };
+        })
+      });
+    }
+    return plan;
+  }
 
   const STORAGE_KEY = "aram-meal-dashboard-v2";
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -1296,7 +1197,11 @@ window.MEAL_DASHBOARD = (function () {
     return INITIAL_DATA.mealPlan.length ? INITIAL_DATA.mealPlan[0].date : todayISO();
   }
   function weekStartISO() {
-    return (state && isISODate(state.weekStart)) ? state.weekStart : firstPlanDate();
+    const s = (state && isISODate(state.weekStart)) ? state.weekStart : "";
+    /* 이번 주 식단은 월요일부터 시작해요 — 예전 기록이 수요일 같은 날짜로 남아 있으면
+       이번 주 월요일로 맞춰요(칸과 날짜가 어긋나지 않게) */
+    if (s && parseISO(s) && parseISO(s).getDay() === 1) return s;
+    return firstPlanDate();
   }
   function num(n) {
     const v = String(Math.round(Number(n) || 0));
@@ -1833,20 +1738,20 @@ window.MEAL_DASHBOARD = (function () {
       : "https://emart.ssg.com/search.ssg?query=" + q;
   }
 
-  /* ── 동동이에게 보낼 장바구니 요청(마트 선택) ──────────────────────── */
+  /* ── 장보기 요청 문구(마트 선택) ──────────────────────────────────── */
   function mallInfo() {
     if (ui.cartMall === "coupang") {
       return {
         key: "coupang", name: "쿠팡",
         head: "쿠팡에서 이 목록 찾아줘:",
-        btn: "🛒 동동이에게 쿠팡 검색 요청 복사",
+        btn: "🛒 쿠팡 검색 요청 문구 복사",
         hint: "쿠팡에서는 찾은 상품 링크를 받아 볼 수 있어요"
       };
     }
     return {
       key: "emart", name: "이마트몰",
       head: "이마트몰 장바구니에 담아줘:",
-      btn: "🛒 동동이에게 이마트몰 장바구니 담기 요청 복사",
+      btn: "🛒 이마트몰 장바구니 요청 문구 복사",
       hint: "남은 항목을 이마트몰 장바구니에 담아 드려요"
     };
   }
@@ -2754,7 +2659,7 @@ window.MEAL_DASHBOARD = (function () {
     const items = normalizeItems(payload.inventory || payload.items);
 
     if (!order && !items.length && !full) {
-      setStatus("importStatus", "되살릴 장보기 기록을 찾지 못했어요. 동동이가 보내 준 파일인지 확인해 주세요.", false);
+      setStatus("importStatus", "되살릴 장보기 기록을 찾지 못했어요. 저장해 둔 기록 파일인지 확인해 주세요.", false);
       return false;
     }
 
@@ -2850,7 +2755,7 @@ window.MEAL_DASHBOARD = (function () {
       setTimeout(function () { window.URL.revokeObjectURL(url); }, 500);
       setStatus("exportStatus", "내 기록 파일(" + name + ")을 저장했어요 · 폰의 '파일' 앱에서 찾을 수 있어요.", true);
     } catch (e) {
-      setStatus("exportStatus", "이 브라우저에서는 파일 저장이 안 돼요. 동동이에게 '기록 저장해 줘'라고 말씀해 주세요.", false);
+      setStatus("exportStatus", "이 브라우저에서는 파일 저장이 안 돼요. 화면의 기록을 직접 복사해 두거나 다른 브라우저에서 다시 시도해 주세요.", false);
     }
   }
   /* 저장한 기록 파일 되살리기 — 지금 화면의 기록을 바꾸기 전에 한 번 물어봐요 */
@@ -2892,7 +2797,7 @@ window.MEAL_DASHBOARD = (function () {
     const nav = window.navigator;
     if (nav && nav.clipboard && nav.clipboard.writeText) {
       nav.clipboard.writeText(text).then(function () {
-        toast("복사됐어요! 동동이 채팅방에 붙여넣기 해주세요");
+        toast("복사됐어요! 쓰는 곳에 붙여넣기 해 주세요");
       }, function () { execCopyCart(); });
       return;
     }
@@ -2907,7 +2812,7 @@ window.MEAL_DASHBOARD = (function () {
       done = window.document.execCommand && window.document.execCommand("copy");
     } catch (e) { done = false; }
     if (done) {
-      toast("복사됐어요! 동동이 채팅방에 붙여넣기 해주세요");
+      toast("복사됐어요! 쓰는 곳에 붙여넣기 해 주세요");
     } else {
       /* 복사 실패 시 문구를 직접 선택해 보여줌 */
       cartHintFixed = true;
@@ -3501,8 +3406,8 @@ window.MEAL_DASHBOARD = (function () {
   function init() {
     state = loadState();
     localSig = cloudSig(state);
-    ui.tab = state.tab || "meals";
-    if (TABS.indexOf(ui.tab) < 0) ui.tab = "meals";
+    /* 처음 화면은 언제나 [주간 식단] — 마지막에 보던 탭이 다른 곳이어도 식단부터 보여 줘요 */
+    ui.tab = "meals";
 
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", function (e) {
