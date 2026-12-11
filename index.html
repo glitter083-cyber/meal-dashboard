@@ -1975,7 +1975,7 @@ window.MEAL_DASHBOARD = (function () {
   function daysBetween(a, b) {
     const A = parseISO(a), B = parseISO(b);
     if (!A || !B) return 1;
-    return Math.max(1, Math.round((B - A) / 86400000) + 1);
+    return Math.min(3660, Math.max(1, Math.round((B - A) / 86400000) + 1));
   }
   function inRange(date, p) {
     const d = String(date || "");
@@ -2006,6 +2006,12 @@ window.MEAL_DASHBOARD = (function () {
       if (to < from) to = today;
     }
     if (from > to) { const t = from; from = to; to = t; }
+    /* 날짜 칸에 엉뚱한 연도가 들어와도 화면이 깨지지 않게 — 이번 달로 돌아가요 */
+    const fy = parseISO(from), ty = parseISO(to);
+    if (!fy || !ty || fy.getFullYear() < 1900 || fy.getFullYear() > 2200 ||
+        ty.getFullYear() < 1900 || ty.getFullYear() > 2200) {
+      return { from: monthStartISO(today), to: monthEndISO(today), preset: "month", all: false };
+    }
     return { from: from, to: to, preset: preset, all: preset === "all" };
   }
   function periodOrders(p) {
