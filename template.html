@@ -2447,7 +2447,14 @@ window.MEAL_DASHBOARD = (function () {
 
   function pasteParse() {
     const area = document.getElementById("pasteArea");
-    const found = parseOrderText(area ? area.value : "");
+    const raw = area ? area.value : "";
+    if (!String(raw || "").trim()) {          /* 빈 칸이면 조용히 목록만 비워요 */
+      pasteRows = [];
+      renderPastePreview();
+      setStatus("pasteStatus", "", true);
+      return 0;
+    }
+    const found = parseOrderText(raw);
     pasteRows = found.map(function (r) { return { on: true, name: r.name, cat: r.cat, price: r.price }; });
     if (pasteRows.length) {
       const ex = document.getElementById("pasteExample");
