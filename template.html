@@ -2120,9 +2120,13 @@ window.MEAL_DASHBOARD = (function () {
     const dup = inventoryAll().some(function (it) { return keyName(it.name) === keyName(rec.name); });
     let stockAdded = false;
     if (!(rec.skipDup && dup)) {
+      /* 상세 줄은 있는 값만 " · "로 이어 붙여요 — 구매처만 있을 때 "· ·"가 겹치지 않게 */
+      const parts = [];
+      if (rec.store) parts.push(rec.store);
+      if (Number(rec.qty) > 1) parts.push(rec.qty + "개");
       state.custom.push({
         id: uid("c"), name: rec.name, cat: rec.cat || "pantry",
-        detail: (rec.store ? rec.store + " · " : "") + (rec.qty > 1 ? rec.qty + "개" : ""),
+        detail: parts.join(" · "),
         price: rec.price, offlineId: rec.id
       });
       stockAdded = true;
