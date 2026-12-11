@@ -551,6 +551,26 @@
   }
   .order-import-btn:active{background:#F8F1E8}
   .order-import-btn small{font-size:11px;font-weight:600;color:var(--ink3);line-height:1.45;word-break:keep-all}
+  /* ── 🧾 영수증 사진 촬영·불러오기 ── */
+  .receipt-shot-row{display:flex;gap:7px;margin-top:2px}
+  .receipt-shot{
+    flex:1 1 0;min-width:0;padding:12px 6px;border-radius:12px;
+    border:1px solid var(--line2);background:#fff;color:var(--ink2);
+    font-size:13px;font-weight:800;font-family:inherit;letter-spacing:-.01em;
+    display:flex;align-items:center;justify-content:center;gap:5px;
+  }
+  .receipt-shot:active{background:#F8F1E8}
+  .receipt-shot.camera{background:var(--accent);border-color:var(--accent);color:#fff}
+  .receipt-shot.camera:active{background:#AE5733}
+  .receipt-shot[aria-busy="true"]{opacity:.6}
+  .receipt-hint{
+    font-size:11px;line-height:1.5;color:var(--ink3);margin:8px 0 0;
+    word-break:keep-all;
+  }
+  .receipt-hint.on{color:#3C6344;font-weight:700}
+  .receipt-hint.err{color:#B3402F;font-weight:700}
+  .receipt-tools{display:flex;gap:7px;margin-top:8px}
+  .receipt-tools .paste-ex-btn{margin-top:0;flex:1 1 0;min-width:0}
   .paste-step{font-size:11.5px;font-weight:800;color:var(--ink3);margin:14px 0 7px;letter-spacing:.02em}
   .store-chips{display:flex;gap:6px}
   .store-chip{
@@ -768,8 +788,8 @@
 
   <!-- 냉장고 재고 -->
   <section class="panel" id="panel-inv" role="tabpanel" aria-labelledby="tab-inv">
-    <button class="order-import-btn" type="button" id="invImportBtn" data-act="paste-open">🛒 쿠팡·이마트 장본 내역 가져오기
-      <small>주문내역 화면을 그대로 복사해 붙여넣기만 하면 재고·가계부에 한 번에 넣어요</small>
+    <button class="order-import-btn" type="button" id="invImportBtn" data-act="paste-open">🧾 영수증으로 재고 등록
+      <small>영수증을 촬영하거나 사진으로 불러오면 품목과 가격을 재고·가계부에 담아요</small>
     </button>
     <input class="search" id="invSearch" type="search" placeholder="재료 이름으로 찾기" autocomplete="off" aria-label="재료 검색">
     <div class="chips" id="invChips" role="group" aria-label="카테고리 필터"></div>
@@ -814,8 +834,8 @@
 
   <!-- 가계부 · 기록 -->
   <section class="panel" id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger">
-    <button class="order-import-btn" type="button" id="ledgerImportBtn" data-act="paste-open">🛒 쿠팡·이마트 장본 내역 가져오기
-      <small>쿠팡·이마트몰 주문내역을 복사해 붙여넣으면 품목·금액을 알아서 찾아 담아요</small>
+    <button class="order-import-btn" type="button" id="ledgerImportBtn" data-act="paste-open">🧾 영수증으로 장보기 등록
+      <small>영수증 사진이나 붙여넣은 내역에서 품목·가격을 찾아 가계부와 재고에 담아요</small>
     </button>
     <div class="card metrics" id="ledgerMetrics"></div>
 
@@ -868,13 +888,6 @@
     </div>
   </section>
 
-  <!-- 장보기 요약 -->
-  <section class="panel" id="panel-receipt" role="tabpanel" aria-labelledby="tab-receipt">
-    <div id="receipt"></div>
-    <div class="card break-card" id="breakdown"></div>
-    <p class="fineprint" id="fineprint"></p>
-  </section>
-
   <noscript>
     <p class="empty" style="margin-top:16px">이 페이지는 자바스크립트가 켜져 있어야 표시됩니다. 아이폰 설정에서 Safari의 자바스크립트를 켜 주세요.</p>
   </noscript>
@@ -892,60 +905,64 @@
   <div class="plan-card" id="weekSheet" role="dialog" aria-modal="true" aria-labelledby="weekTitle"></div>
 </div>
 
-<!-- 🛒 쿠팡·이마트 장본 내역 가져오기 시트 -->
+<!-- 🧾 영수증으로 재고 등록 시트 -->
 <div class="plan-overlay" id="pasteOverlay" aria-hidden="true">
   <div class="plan-backdrop" data-act="paste-close"></div>
   <div class="plan-card paste-card" id="pasteSheet" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
     <div class="plan-grip"></div>
-    <p class="plan-title" id="pasteTitle">🛒 쿠팡·이마트 장본 내역 가져오기</p>
+    <p class="plan-title" id="pasteTitle">🧾 영수증으로 장보기 등록</p>
     <p class="plan-sub">
-      쿠팡·이마트몰(SSG)의 <b>주문내역 화면</b>에서 글자를 길게 눌러 전체 복사한 뒤,
-      아래 칸에 <b>붙여넣기만</b> 하세요. 품목과 금액, 분류를 알아서 찾아 미리 보여 드려요.
+      영수증을 촬영하거나 사진으로 불러오면 <b>품목명과 가격</b>을 읽어요.
+      판독 결과를 확인한 뒤 적용하면 <b>냉장고 재고와 가계부</b>에 함께 저장돼요.
     </p>
 
-    <p class="paste-step">1 · 어디서 샀어요?</p>
-    <div class="store-chips" id="pasteStoreChips" role="group" aria-label="구매처 고르기">
-      <button class="store-chip on" type="button" data-act="paste-store" data-store="쿠팡">쿠팡</button>
-      <button class="store-chip" type="button" data-act="paste-store" data-store="이마트몰">이마트몰/SSG</button>
-      <button class="store-chip" type="button" data-act="paste-store" data-store="마트·기타">마트·기타</button>
-    </div>
-    <input type="hidden" id="pasteStore" value="쿠팡">
-
-    <p class="paste-step">2 · 언제 샀어요?</p>
+    <p class="paste-step">1 · 주문 날짜</p>
     <div class="paste-daterow">
-      <input type="date" id="pasteDate" aria-label="구매 날짜">
+      <input type="date" id="pasteDate" aria-label="주문 날짜">
     </div>
 
-    <p class="paste-step">3 · 주문내역을 붙여넣어 주세요</p>
-    <p class="plan-note" style="text-align:left;margin:0 0 8px">
-      주문 화면을 복사하기 어려우면 <b>“우유 3200, 계란 7800”</b>처럼 한 줄로 적어도 돼요.
-    </p>
-    <textarea class="data-area" id="pasteArea" placeholder="복사한 주문내역을 여기에 붙여넣으세요" aria-label="주문내역 붙여넣기"></textarea>
-    <button class="paste-ex-btn" type="button" data-act="paste-example">붙여넣기 예시 보기</button>
-    <div class="paste-example" id="pasteExample" hidden>배송완료
-11월 18일 (화) 도착
-로켓프레시
-곰곰 국내산 대파 1단
-2,980원 1개
-장바구니 담기
-배송조회
-리뷰 작성
+    <p class="paste-step">2 · 영수증 사진</p>
+    <div class="receipt-shot-row">
+      <button class="receipt-shot camera" type="button" id="receiptCamBtn" data-act="receipt-camera">📷 사진 촬영</button>
+      <button class="receipt-shot" type="button" id="receiptGalBtn" data-act="receipt-gallery">🖼️ 사진 불러오기</button>
+    </div>
+    <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" hidden aria-hidden="true">
+    <input type="file" id="receiptGalleryInput" accept="image/*" hidden aria-hidden="true">
+    <p class="receipt-hint" id="receiptOcrStatus">사진은 이 브라우저에서 판독돼요. 처음 사용하면 한국어 OCR 파일을 한 번 내려받습니다.</p>
 
-이런 줄이 섞여 있어도 괜찮아요. 품목과 금액만 골라 냅니다.</div>
+    <p class="paste-step">3 · 판독 결과 확인</p>
+    <textarea class="data-area" id="pasteArea" placeholder="사진을 선택하면 판독한 내용이 여기에 표시됩니다 · 영수증 글자를 직접 붙여넣어도 돼요" aria-label="판독 결과 붙여넣기"></textarea>
+    <div class="receipt-tools">
+      <button class="paste-ex-btn" type="button" data-act="paste-clip">📋 클립보드에서 불러오기</button>
+      <button class="paste-ex-btn" type="button" data-act="paste-example">붙여넣기 예시 보기</button>
+    </div>
+    <div class="paste-example" id="pasteExample" hidden>2026-12-11 19:42
+이마트 월계점
+사업자등록번호 123-45-67890
+TEL 02-123-4567
+
+신선식품
+국산콩 두부 1개        2,290
+양파 1.8kg             4,980
+한끼에 하나씩 양배추    2,250
+애호박 (개)            1,980
+서울우유 1L 2개        5,960
+
+합계 금액             17,460
+받을 금액             17,460
+현금영수증 발급
+이런 줄이 섞여 있어도 괜찮아요. 품목명과 금액만 골라 냅니다.</div>
     <label class="pchk">
       <input type="checkbox" id="pasteSkipDup" checked>
       이미 재고에 있는 이름은 냉장고에 또 넣지 않기
     </label>
-    <div class="btn-row">
-      <button class="wide-ghost" type="button" data-act="paste-preview">품목 다시 찾기</button>
-    </div>
     <div class="paste-preview" id="pastePreview"></div>
     <p class="data-status" id="pasteStatus" role="status"></p>
     <div class="plan-actions">
-      <button class="plan-primary" type="button" id="pasteAdd" data-act="paste-add" disabled>냉장고와 가계부에 넣을 품목을 찾아 주세요</button>
+      <button class="plan-primary" type="button" id="pasteAdd" data-act="paste-add" disabled>선택한 0개 적용 · 전체 합계 0원</button>
       <button class="plan-cancel" type="button" data-act="paste-close">닫기</button>
     </div>
-    <p class="plan-note">쿠팡·이마트몰에 따로 로그인하지 않아요. 복사한 글자를 이 폰 안에서만 정리해요.</p>
+    <p class="plan-note">적용하면 냉장고 재고와 가계부(전체 구매 합계)가 갱신되고, 창은 자동으로 닫혀요.</p>
   </div>
 </div>
 
@@ -1026,10 +1043,6 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5h13v17h-13z"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4"/></svg>
     <span>가계부</span>
   </button>
-  <button type="button" role="tab" id="tab-receipt" data-act="tab" data-tab="receipt" aria-selected="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v18l-2.8-1.8L12 21l-2.7-1.8L6.5 21V3Z"/><path d="M9.4 8.2h5.2M9.4 12h5.2"/></svg>
-    <span>장보기 요약</span>
-  </button>
 </nav>
 
 <!-- ☁️ 클라우드 동기화 (로그인·실시간 저장) — 인터넷이 없으면 이 줄은 그냥 건너뛰고 화면은 그대로 동작해요 -->
@@ -1044,8 +1057,8 @@
    - 체크 상태·직접 고친 식단(끼니별 ✏️ 수정)·직접 추가 항목·오프라인 장보기·가져온 주문은
      localStorage에 저장됩니다.
    - 새 장보기 내역으로 갈아끼우는 방법은 세 가지입니다.
-     0) [가계부] 탭 → 주문내역·영수증 텍스트 붙여넣기 (품목명·금액 자동 인식)
-     1) [가계부]·[냉장고 재고] 탭 → 🛒 쿠팡·이마트 장본 내역 가져오기 (주문내역 복사→붙여넣기)
+     0) [냉장고 재고]·[가계부] 탭 → 🧾 영수증으로 재고 등록
+        (영수증 사진 판독 · 글자 붙여넣기 → 품목명·가격·분류 자동 인식)
      2) [가계부] 탭 → 📂 저장한 기록 불러오기 (동동이가 보내 준 기록 파일)
      3) 아래 INITIAL_DATA를 직접 고치고 version을 새 날짜로 바꾼 뒤 [↺ 초기화]
    ========================================================================= */
@@ -1233,7 +1246,7 @@ window.MEAL_DASHBOARD = (function () {
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   const SLOT_CLASS = { "아침": "morning", "점심": "lunch", "저녁": "dinner", "간식": "snack" };
   const SLOT_ORDER = { "아침": 0, "점심": 1, "저녁": 2, "간식": 3 };
-  const TABS = ["meals", "inv", "shop", "ledger", "receipt"];
+  const TABS = ["meals", "inv", "shop", "ledger"];
 
   let state = null;
   let localSig = "";   /* 마지막으로 저장한 내용의 지문 — 내용이 진짜 바뀐 때만 시각을 남겨요 */
@@ -1893,6 +1906,8 @@ window.MEAL_DASHBOARD = (function () {
 
   /* ── 장보기 요약(영수증) ─────────────────────────────────────────── */
   function renderReceipt() {
+    /* 장보기 요약 탭을 없앴어요 — 그 화면이 없으면 아무것도 그리지 않아요 */
+    if (!document.getElementById("receipt")) return;
     const o = baseOrder();
     const today = todayISO();
     const deliver = (today === o.orderedAt) ? ("오늘 " + o.deliveryLabel) : (shortDate(o.orderedAt) + " " + o.deliveryLabel);
@@ -1946,7 +1961,7 @@ window.MEAL_DASHBOARD = (function () {
     document.getElementById("fineprint").innerHTML =
       "<b>품목 금액 합계 " + num(sum) + "원</b>은 주문서에 적힌 품목 가격(오프라인·가져온 내역 포함)을 더한 값이에요. 주문서 상품금액(" +
       num(o.subtotal || o.paid) + "원)과는 차이가 있어요.<br>" +
-      "<b>🛒 쿠팡·이마트 장본 내역 가져오기</b>로 주문내역을 붙여넣으면 냉장고와 가계부에 바로 들어가요.<br>" +
+      "<b>🧾 영수증으로 재고 등록</b>으로 영수증 사진이나 글자를 넣으면 냉장고와 가계부에 바로 들어가요.<br>" +
       "기준: " + esc(INITIAL_DATA.meta.note);
   }
 
@@ -2146,10 +2161,10 @@ window.MEAL_DASHBOARD = (function () {
   /* ── 붙여넣기에서 걸러 낼 줄 ──────────────────────────────────────
      쿠팡·이마트몰 주문내역 복사본에는 품목이 아닌 줄이 많이 섞여 있어요.
      (배송완료·수량·장바구니 담기·리뷰 작성·합계·할인·적립·결제·날짜 등) */
-  const PASTE_DROP = /(합계|소계|총\s*액|총\s*금액|총\s*[0-9,]+\s*(?:원|개|건)|결제|상품\s*금액|주문\s*금액|배송비|할인|쿠폰|적립|포인트|마일리지|예치금|영수증|승인|부가세|잔액|누적|SSGPAY|카카오페이|네이버페이|삼성페이|현금|계좌이체|카드\s*(?:결제|청구|승인|번호)|[0-9]+\s*(?:g|kg|ml|l|개|입|팩|봉|병|캔|포|매|장|구|근|망|단|통|마리|컵)\s*당)/;
-  const PASTE_MILD = /(배송\s*(?:완료|중|예정|조회|출발|준비)|주문\s*(?:완료|번호|일자|상세|내역|목록)|구매\s*(?:완료|확정|내역|목록|평)|취소|반품|교환|환불|수량|장바구니|담기|바로\s*구매|구매하기|상품평|리뷰|평점|별점|후기|더보기|전체\s*보기|옵션|색상|사이즈|무료\s*배송|정렬|필터|검색|로그인|회원|문의|안내|공지|닫기|로켓\s*(?:프레시|배송|직구|와우)|쓱\s*배송|새벽\s*배송|신선\s*식품|가공\s*식품|배송\s*정보|받는\s*사람|배송지|주소|결제\s*수단|판매자|쿠팡|이마트몰|쓱닷컴|마켓컬리|홈플러스)/;
+  const PASTE_DROP = /(합계|소계|총\s*액|총\s*금액|총\s*[0-9,]+\s*(?:원|개|건)|결제|상품\s*금액|주문\s*금액|배송비|할인|쿠폰|적립|포인트|마일리지|예치금|영수증|승인|부가세|잔액|누적|SSGPAY|카카오페이|네이버페이|삼성페이|현금|계좌이체|카드\s*(?:결제|청구|승인|번호)|총\s*구매\s*액|구매\s*액|받을\s*금액|받은\s*금액|거스름\s*돈?|잔\s*돈|승인\s*금액|카드\s*금액|현금\s*영수증|과세\s*물품|면세\s*물품|부가\s*세|봉사료|포장\s*비|영수증\s*번호|사업자\s*(?:등록)?\s*번호|가맹점|공급\s*가액|일시불|할부|[0-9]+\s*(?:g|kg|ml|l|개|입|팩|봉|병|캔|포|매|장|구|근|망|단|통|마리|컵)\s*당)/;
+  const PASTE_MILD = /(배송\s*(?:완료|중|예정|조회|출발|준비)|주문\s*(?:완료|번호|일자|상세|내역|목록)|구매\s*(?:완료|확정|내역|목록|평)|취소|반품|교환|환불|수량|장바구니|담기|바로\s*구매|구매하기|상품평|리뷰|평점|별점|후기|더보기|전체\s*보기|옵션|색상|사이즈|무료\s*배송|정렬|필터|검색|로그인|회원|문의|안내|공지|닫기|로켓\s*(?:프레시|배송|직구|와우)|쓱\s*배송|새벽\s*배송|신선\s*식품|가공\s*식품|배송\s*정보|받는\s*사람|배송지|주소|결제\s*수단|판매자|쿠팡|이마트몰|쓱닷컴|마켓컬리|홈플러스|사업자|대표|전화|팩스|주소|매장|점포|POS|TEL|FAX|거래\s*번호|일시|담당|포스)/;
   /* 품목명이 아니라 화면 머리말·버튼 이름만 있는 줄 */
-  const PASTE_HEADER = /^(?:쿠팡|쿠팡\s*주문|쿠팡\s*주문\s*내역|이마트|이마트몰|SSG|SSGCOM|쓱|쓱닷컴|홈플러스|마켓컬리|컬리|위메프|티몬|주문\s*내역|주문\s*상세|구매\s*내역|장바구니|전체|더보기|닫기|홈|마이\s*쿠팡|배송\s*조회|리뷰\s*작성|장바구니\s*담기|다시\s*담기)$/;
+  const PASTE_HEADER = /^(?:쿠팡|쿠팡\s*주문|쿠팡\s*주문\s*내역|이마트|이마트몰|SSG|SSGCOM|쓱|쓱닷컴|홈플러스|마켓컬리|컬리|위메프|티몬|주문\s*내역|주문\s*상세|구매\s*내역|장바구니|전체|더보기|닫기|홈|마이\s*쿠팡|배송\s*조회|리뷰\s*작성|장바구니\s*담기|다시\s*담기|상\s*품\s*명|품\s*명|품\s*목|단\s*가|수\s*량|금\s*액|일\s*자|매\s*출|영수증\s*번호)$/;
   /* 규격·무게만 있는 조각 (앞에서 잡아 둔 이름에 붙여요) */
   const PASTE_SPEC = /^[\d,.\s]*(?:g|kg|ml|L|구|입|팩|봉|봉지|병|캔|포|매|장|근|망|단|통|마리|컵|박스|세트)(?:\s*[×xX*]\s*\d+)?$/i;
   const PASTE_QTY = /^[\s(\[]*\d[\d,.\s]*(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵|박스|세트|g|kg|ml|l)?[\s)\]]*$/i;
@@ -2295,8 +2310,8 @@ window.MEAL_DASHBOARD = (function () {
     sel.forEach(function (r) { total += Number(r.price) || 0; });
     btn.disabled = !sel.length;
     btn.textContent = sel.length
-      ? "냉장고 + 가계부에 " + sel.length + "건 한 번에 넣기 (" + num(total) + "원)"
-      : "냉장고와 가계부에 넣을 품목을 찾아 주세요";
+      ? "선택한 " + sel.length + "개 적용 · 전체 합계 " + num(total) + "원"
+      : "선택한 0개 적용 · 전체 합계 0원";
   }
   function renderPastePreview() {
     const box = document.getElementById("pastePreview");
@@ -2363,8 +2378,158 @@ window.MEAL_DASHBOARD = (function () {
     box.hidden = !show;
     return show;
   }
-  function pasteParse() {
+  /* ── 🧾 영수증 사진 판독(OCR) ──────────────────────────────────────
+     사진은 서버로 보내지 않고 이 브라우저 안에서 글자로 바꿔요.
+     tesseract.js(한국어+영어)는 처음 쓸 때만 내려받아요. */
+  const OCR_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  let ocrScript = null;
+  let ocrBusy = false;
+
+  function setOcrStatus(msg, kind) {
+    const el = document.getElementById("receiptOcrStatus");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "receipt-hint" + (kind ? " " + kind : "");
+  }
+  function setOcrBusy(on) {
+    ocrBusy = !!on;
+    ["receiptCamBtn", "receiptGalBtn"].forEach(function (id) {
+      const b = document.getElementById(id);
+      if (b) b.setAttribute("aria-busy", on ? "true" : "false");
+    });
+  }
+  /* 판독 라이브러리(tesseract.js)는 처음 한 번만 불러와요 */
+  function loadOcrEngine() {
+    if (window.Tesseract && window.Tesseract.createWorker) return Promise.resolve(window.Tesseract);
+    if (ocrScript) return ocrScript;
+    ocrScript = new Promise(function (resolve, reject) {
+      const s = document.createElement("script");
+      s.src = OCR_CDN;
+      s.async = true;
+      s.onload = function () {
+        if (window.Tesseract && window.Tesseract.createWorker) resolve(window.Tesseract);
+        else reject(new Error("판독 라이브러리를 불러오지 못했어요"));
+      };
+      s.onerror = function () { reject(new Error("판독 라이브러리를 불러오지 못했어요")); };
+      document.head.appendChild(s);
+    });
+    ocrScript.catch(function () { ocrScript = null; });   /* 실패하면 다음에 한 번 더 시도해요 */
+    return ocrScript;
+  }
+  /* 사진을 적당한 크기로 줄여 글자를 또렷하게 (판독 속도·정확도) */
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve) {
+      try {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const maxW = 1600;
+            const nw = img.naturalWidth || maxW;
+            const nh = img.naturalHeight || maxW;
+            const scale = Math.min(1, maxW / nw);
+            const w = Math.max(1, Math.round(nw * scale));
+            const h = Math.max(1, Math.round(nh * scale));
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0, w, h);
+            const out = cv.toDataURL("image/jpeg", 0.92);
+            URL.revokeObjectURL(url);
+            resolve(out);
+          } catch (e) { URL.revokeObjectURL(url); resolve(null); }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
+      } catch (e) { resolve(null); }
+    });
+  }
+  function readReceiptPhoto(file) {
+    if (ocrBusy) return Promise.resolve(0);
+    if (!file) return Promise.resolve(0);
+    if (!/^image\//.test(String(file.type || ""))) {
+      setOcrStatus("사진 파일만 판독할 수 있어요. 영수증 사진을 골라 주세요.", "err");
+      return Promise.resolve(0);
+    }
+    setOcrBusy(true);
     const area = document.getElementById("pasteArea");
+    setOcrStatus("사진을 준비하는 중이에요…", "");
+    return shrinkPhoto(file)
+      .then(function (pic) {
+        setOcrStatus("사진에서 글자를 읽는 중이에요… 처음 한 번은 한국어 판독 파일을 내려받느라 조금 걸려요.", "");
+        return loadOcrEngine().then(function (T) {
+          return T.createWorker("kor+eng", 1, {
+            logger: function (m) {
+              if (m && m.status === "recognizing text" && typeof m.progress === "number") {
+                setOcrStatus("사진에서 글자를 읽는 중이에요… " + Math.round(m.progress * 100) + "%", "");
+              }
+            }
+          }).then(function (worker) {
+            return worker.recognize(pic || file)
+              .then(function (res) { return (res && res.data && res.data.text) || ""; })
+              .then(function (text) {
+                try { worker.terminate(); } catch (e) { /* 무시 */ }
+                return text;
+              }, function (err) {
+                try { worker.terminate(); } catch (e) { /* 무시 */ }
+                throw err;
+              });
+          });
+        });
+      })
+      .then(function (raw) {
+        const text = String(raw || "").replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").trim();
+        if (!text) {
+          setOcrStatus("사진에서 글자를 읽지 못했어요. 밝은 곳에서 다시 찍거나 아래 칸에 직접 붙여넣어 주세요.", "err");
+          return 0;
+        }
+        if (area) area.value = text;
+        const n = pasteParse();
+        if (n) setOcrStatus("사진에서 " + n + "건을 읽었어요. 아래 목록에서 확인하고 고칠 부분을 눌러 고쳐 주세요.", "on");
+        else setOcrStatus("글자는 읽었지만 품목을 찾지 못했어요. 아래 칸에서 이름·금액을 고치거나 직접 붙여넣어 주세요.", "err");
+        return n;
+      })
+      .catch(function (e) {
+        setOcrStatus("사진을 읽지 못했어요(" + ((e && e.message) || "연결 문제") + "). 아래 칸에 영수증 글자를 직접 붙여넣어 주세요.", "err");
+        return 0;
+      })
+      .then(function (n) { setOcrBusy(false); return n; });
+  }
+  /* 클립보드에 복사해 둔 영수증 글자를 가져와요 */
+  function pasteFromClipboard() {
+    const area = document.getElementById("pasteArea");
+    const put = function (txt) {
+      const text = String(txt || "").trim();
+      if (!area) return false;
+      if (!text) {
+        setOcrStatus("클립보드에 글자가 없어요. 영수증 글자를 복사한 뒤 다시 눌러 주세요.", "err");
+        return false;
+      }
+      area.value = text;
+      const n = pasteParse();
+      setOcrStatus(n ? "클립보드에서 " + n + "건을 찾았어요." : "클립보드 글자에서 품목을 찾지 못했어요. 이름과 금액이 함께 있는지 확인해 주세요.", n ? "on" : "err");
+      return true;
+    };
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      return navigator.clipboard.readText().then(put).catch(function () {
+        setOcrStatus("브라우저가 클립보드 읽기를 막았어요. 아래 칸을 길게 눌러 직접 붙여넣어 주세요.", "err");
+        try { if (area) area.focus(); } catch (e) { /* 무시 */ }
+        return false;
+      });
+    }
+    setOcrStatus("이 브라우저에서는 클립보드 읽기를 지원하지 않아요. 아래 칸을 길게 눌러 붙여넣어 주세요.", "err");
+    try { if (area) area.focus(); } catch (e) { /* 무시 */ }
+    return false;
+  }
+  function resetReceiptInputs() {
+    ["receiptCameraInput", "receiptGalleryInput"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    setOcrBusy(false);
+    setOcrStatus("사진은 이 브라우저에서 판독돼요. 처음 사용하면 한국어 OCR 파일을 한 번 내려받습니다.", "");
+  }
+
+  function pasteParse() {
     const found = parseOrderText(area ? area.value : "");
     pasteRows = found.map(function (r) { return { on: true, name: r.name, cat: r.cat, price: r.price }; });
     if (pasteRows.length) {
@@ -2399,7 +2564,7 @@ window.MEAL_DASHBOARD = (function () {
     const storeEl = document.getElementById("pasteStore");
     const dateEl = document.getElementById("pasteDate");
     const dupEl = document.getElementById("pasteSkipDup");
-    const store = cleanLine(storeEl ? storeEl.value : "") || "장본 내역";
+    const store = cleanLine(storeEl ? storeEl.value : "") || "영수증";
     const date = (dateEl && dateEl.value) ? dateEl.value : todayISO();
     const skipDup = dupEl ? !!dupEl.checked : true;
     const existing = {};
@@ -2418,17 +2583,19 @@ window.MEAL_DASHBOARD = (function () {
       added++;
     });
     state.importedOrders.push({
-      id: uid("o"), store: store, date: date, label: "가져온 장본",
+      id: uid("o"), store: store, date: date, label: "영수증 장보기",
       count: rows.length, paid: total
     });
-    saveState();
+    saveState();                        /* 계정 로그인 상태면 여기서 클라우드 동기화도 함께 걸려요 */
     pasteRows = [];
     const areaEl = document.getElementById("pasteArea");
-    if (areaEl) areaEl.value = "";      /* 같은 주문을 두 번 담지 않도록 칸을 비워요 */
+    if (areaEl) areaEl.value = "";      /* 같은 영수증을 두 번 담지 않도록 칸을 비워요 */
     renderPastePreview();
     renderAll();
     setStatus("pasteStatus", "가계부에 1줄(" + num(total) + "원 · " + rows.length + "품목)로 넣고, 냉장고에 " + added + "개를 채웠어요" + (skipped ? " (이미 있던 " + skipped + "개는 재고 그대로)" : "") + ".", true);
-    toast("장본 내역을 넣었어요");
+    toast("영수증 " + rows.length + "건 · " + num(total) + "원을 재고와 가계부에 넣었어요");
+    resetReceiptInputs();
+    closePasteSheet();
     return { added: added, skipped: skipped, total: total };
   }
 
@@ -3201,6 +3368,9 @@ window.MEAL_DASHBOARD = (function () {
     else if (act === "export-file") { downloadExport(); }
     else if (act === "paste-open") { openPasteSheet(); }
     else if (act === "paste-close") { closePasteSheet(); }
+    else if (act === "paste-clip") { pasteFromClipboard(); }
+    else if (act === "receipt-camera") { const ci = document.getElementById("receiptCameraInput"); if (ci) ci.click(); }
+    else if (act === "receipt-gallery") { const gi = document.getElementById("receiptGalleryInput"); if (gi) gi.click(); }
     else if (act === "paste-store") { setPasteStore(el.getAttribute("data-store")); }
     else if (act === "paste-example") { togglePasteExample(); }
     else if (act === "paste-preview") { pasteParse(); }
@@ -3323,9 +3493,30 @@ window.MEAL_DASHBOARD = (function () {
     /* 주문내역을 붙여넣으면 곧바로 품목을 찾아 미리 보여 줘요 */
     const pasteAreaEl = document.getElementById("pasteArea");
     if (pasteAreaEl && pasteAreaEl.addEventListener) {
-      pasteAreaEl.addEventListener("paste", function () {
-        if (window.setTimeout) window.setTimeout(function () { pasteParse(); }, 60);
+      let pasteTimer = 0;
+      const parseSoon = function (ms) {
+        if (pasteTimer) window.clearTimeout(pasteTimer);
+        if (window.setTimeout) pasteTimer = window.setTimeout(function () { pasteTimer = 0; pasteParse(); }, ms);
         else pasteParse();
+      };
+      pasteAreaEl.addEventListener("paste", function () { parseSoon(60); });
+      /* 글자를 직접 붙여넣거나 고쳐도 곧바로 품목을 다시 찾아요 */
+      pasteAreaEl.addEventListener("input", function () { parseSoon(320); });
+    }
+    const camInput = document.getElementById("receiptCameraInput");
+    if (camInput && camInput.addEventListener) {
+      camInput.addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (f) readReceiptPhoto(f);
+        e.target.value = "";
+      });
+    }
+    const galInput = document.getElementById("receiptGalleryInput");
+    if (galInput && galInput.addEventListener) {
+      galInput.addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (f) readReceiptPhoto(f);
+        e.target.value = "";
       });
     }
 
@@ -3888,6 +4079,9 @@ window.MEAL_DASHBOARD = (function () {
     pasteParse: pasteParse,
     addPasteAll: addPasteAll,
     pasteRows: function () { return pasteRows; },
+    readReceiptPhoto: readReceiptPhoto,
+    pasteFromClipboard: pasteFromClipboard,
+    setOcrStatus: setOcrStatus,
     openPaste: openPasteSheet,
     closePaste: closePasteSheet,
     setPasteStore: setPasteStore,
