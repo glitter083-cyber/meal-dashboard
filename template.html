@@ -2140,6 +2140,12 @@ window.MEAL_DASHBOARD = (function () {
   const PASTE_MILD = /(배송\s*(?:완료|중|예정|조회|출발|준비)|주문\s*(?:완료|번호|일자|상세|내역|목록)|구매\s*(?:완료|확정|내역|목록|평)|취소|반품|교환|환불|수량|장바구니|담기|바로\s*구매|구매하기|상품평|리뷰|평점|별점|후기|더보기|전체\s*보기|옵션|색상|사이즈|무료\s*배송|정렬|필터|검색|로그인|회원|문의|안내|공지|닫기|로켓\s*(?:프레시|배송|직구|와우)|쓱\s*배송|새벽\s*배송|신선\s*식품|가공\s*식품|배송\s*정보|받는\s*사람|배송지|주소|결제\s*수단|판매자|쿠팡|이마트몰|쓱닷컴|마켓컬리|홈플러스|사업자|대표|전화|팩스|주소|매장|점포|POS|TEL|FAX|거래\s*번호|일시|담당|포스)/;
   /* 품목명이 아니라 화면 머리말·버튼 이름만 있는 줄 */
   const PASTE_HEADER = /^(?:쿠팡|쿠팡\s*주문|쿠팡\s*주문\s*내역|이마트|이마트몰|SSG|SSGCOM|쓱|쓱닷컴|홈플러스|마켓컬리|컬리|위메프|티몬|주문\s*내역|주문\s*상세|구매\s*내역|장바구니|전체|더보기|닫기|홈|마이\s*쿠팡|배송\s*조회|리뷰\s*작성|장바구니\s*담기|다시\s*담기|상\s*품\s*명|품\s*명|품\s*목|단\s*가|수\s*량|금\s*액|일\s*자|매\s*출|영수증\s*번호)$/;
+  /* 쇼핑몰 화면에만 있는 글자 — 품목이 아니에요.
+     SSG닷컴·이마트몰 주문내역을 복사하면 '상품이미지' '신선보장'처럼
+     상품 사진·배송 딱지 자리에 글자가 함께 딸려 와요. */
+  const PASTE_NOISE = /^(?:상품\s*이미지|이미지|사진|신선\s*보장|신선보장|쓱\s*배송|주간\s*배송|새벽\s*배송|장바구니(?:\s*담기)?|담기|배송\s*조회|배송\s*(?:완료|중|준비\s*중|예정)|리뷰\s*작성|리뷰|교환\s*신청|반품\s*신청|취소\s*신청|주문\s*상세|상품\s*준비\s*중|구매\s*확정|옵션(?:\s*(?:선택|변경|추가))?|상품\s*정보|상품\s*평|무료\s*배송|바로\s*구매|찜|판매자(?:\s*정보)?)$/;
+  /* '판매가격17,053원' '결제금액 4,980원'처럼 가격 이름표가 붙은 금액 */
+  const PASTE_PRICE_LABEL = /(?:판매\s*가격|판매가|상품\s*가격|상품\s*금액|결제\s*금액|주문\s*금액|할인\s*가격|할인\s*가|할인\s*금액|정상가|정가|구매\s*가격|실구매가|개당\s*가격|단가)\s*[:：]?\s*([0-9][0-9,\.]*)\s*(?:원|₩|￦)?/;
   /* 규격·무게만 있는 조각 (앞에서 잡아 둔 이름에 붙여요) */
   const PASTE_SPEC = /^[\d,.\s]*(?:g|kg|ml|L|구|입|팩|봉|봉지|병|캔|포|매|장|근|망|단|통|마리|컵|박스|세트)(?:\s*[×xX*]\s*\d+)?$/i;
   const PASTE_QTY = /^[\s(\[]*\d[\d,.\s]*(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵|박스|세트|g|kg|ml|l)?[\s)\]]*$/i;
@@ -2152,6 +2158,21 @@ window.MEAL_DASHBOARD = (function () {
     if (/^(?:ea|pcs?|qty|단가|수량|금액|개수|중량|소계|합계|옵션|단|개)$/i.test(v)) return true;
     if (PASTE_SPEC.test(v)) return true;
     return PASTE_QTY.test(v);
+  }
+
+  /* '판매가격17,053원 상품수량1개'처럼 가격 이름표가 붙은 줄을 읽어요.
+     금액은 price로, 나머지 글자는 rest(품목명 후보)로 돌려줘요. */
+  function pasteLabelledPrice(line) {
+    const s = String(line || "");
+    const m = s.match(PASTE_PRICE_LABEL);
+    if (!m) return null;
+    const price = Number(String(m[1]).replace(/[,\s]/g, ""));
+    if (!isFinite(price) || price < 100 || price > 10000000) return null;
+    /* 가격 줄에 함께 딸려 온 '상품수량1개' 같은 수량 표기는 지워요 */
+    const rest = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length))
+      .replace(/(?:상품\s*|구매\s*|주문\s*|총\s*)?수량\s*[:：]?\s*[\d,.]+\s*(?:개|입|팩|봉|봉지|병|캔|포|매|장|구|근|망|단|통|마리|컵|박스|세트)?/g, " ")
+      .replace(/\s+/g, " ").trim();
+    return { price: price, rest: rest };
   }
 
   /* 매장 주소·위치 같은 줄인지 (품목이 아니에요) */
@@ -2191,9 +2212,12 @@ window.MEAL_DASHBOARD = (function () {
     ["pantry", /빵가루|튀김가루|부침가루|핫케이크가루|핫케익가루|카레가루|카레\s*분말|밀가루|전분|커피\s*믹스|우유|두유|요거트|요플레|요구르트|김치|깍두기|단무지|장아찌|고추장|고춧가루|고추가루|초고추장|고추기름|매실청|매실액|액젓|젓갈|떡갈비|함박|미트볼|만두|교자/],
     /* 3) 간식 */
     ["snack", /과자|스낵|스넥|쿠키|크래커|비스킷|사탕|캔디|젤리|초콜릿|초코|아이스크림|빙과|팝콘|마시멜로|케이크|와플|양갱|약과|한과|푸딩|마카롱|츄러스|브라우니|시리얼|콘플레이크|크리치오|그래놀라|오트밀|견과|아몬드|호두|땅콩|캐슈|피스타치오|곶감|건포도|주스|쥬스|음료|탄산|콜라|사이다|에이드|스무디|커피|카누|맥심|핫케이크|핫케익|팬케이크|빵|베이글|머핀|스콘|도넛|호떡|붕어빵|카스텔라|마들렌|녹차|홍차|보리차|유자차|둥굴레차|대추차|매실차|레몬차|자몽차|생강차|허브티|밀크티|버블티|이온음료|포카리스웨트|게토레이|환타|웰치스|델몬트|오렌지주스|코코아|핫초코|껌|캐러멜|찹쌀엿|호박엿/],
-    /* 4) 육류·계란·생선 */
+    /* 4) 잼·케찹·소스·식초처럼 과일·채소로 만든 가공 양념.
+       '딸기잼' '토마토케찹' '사과식초'가 채소·과일로 잡히지 않게 여기서 먼저 봐요. */
+    ["pantry", /잼|쨈|마멀레이드|케첩|케찹|소스|드레싱|퓨레|페이스트|식초|시럽|즙|토마토\s*(?:소스|케첩|케찹|페이스트|퓨레|홀)|사과\s*식초|레몬\s*즙|마늘\s*소스|양파\s*드레싱/],
+    /* 5) 육류·계란·생선 */
     ["meat", /소고기|쇠고기|한우|육우|돼지고기|돼지|돈육|삼겹살|삼겹|목살|앞다리|뒷다리|갈비|안심|등심|차돌박이|차돌|부채살|치마살|업진살|사태|양지|다짐육|간고기|불고기|수육|족발|보쌈|장조림|육회|스테이크|치킨|닭고기|닭가슴살|닭다리|닭볶음탕|닭|오리(?!지널)|훈제오리|계란|달걀|대란|특란|왕란|유정란|알찬란|동물복지란|구운란|훈제란|메추리알|메추리|생선|고등어|갈치|조기|연어|참치|명태|동태|대구|삼치|꽁치|임연수|가자미|병어|전어|숭어|광어|우럭|오징어|낙지|주꾸미|문어|새우|조개|홍합|굴비|전복|꽃게|대게|홍게|멸치|진미채|노가리|황태|북어|건새우|장어|미꾸라지|도미|방어|참돔|홍어|훈제연어/],
-    /* 5) 채소·두부·과일 */
+    /* 6) 채소·두부·과일 */
     ["fresh", /콩나물|숙주|양배추|배추|상추|깻잎|시금치|애호박|호박|양파|대파|쪽파|실파|마늘|감자|고구마|당근|오이|토마토|버섯|새송이|표고|느타리|양송이|팽이|두부|순두부|유부|나물|사과|바나나|귤|감귤|오렌지|한라봉|천혜향|레몬|라임|자몽|딸기|포도|샤인머스캣|거봉|블루베리|키위|망고|파인애플|수박|참외|멜론|복숭아|자두|체리|아보카도|석류|무화과|홍시|미나리|부추|쑥갓|청경채|양상추|샐러드|케일|근대|아욱|열무|총각무|얼갈이|냉이|달래|봄동|브로콜리|콜리플라워|파프리카|피망|고추|청양|연근|우엉|셀러리|아스파라거스|가지|옥수수|도라지|더덕|생강|고사리|취나물|시래기|무말랭이|풋고추|순무|비트|아티초크|로메인|치커리|라디치오|콜라비|비타민채|겨자채|참나물|두릅|깻순|베이비채소|샐러리|적상추|청상추/],
     /* 6) 간편·양념·면류 */
     ["pantry", /우유|두유|요거트|요플레|요구르트|치즈|버터|마가린|김치|깍두기|단무지|장아찌|햄|소시지|비엔나|베이컨|어묵|맛살|게맛살|만두|교자|떡|즉석밥|햇반|컵밥|밥|라면|국수|소면|중면|우동|칼국수|당면|파스타|스파게티|쫄면|냉면|막국수|메밀|비빔면|짜파게티|불닭|컵누들|사리|수제비|라멘|쌀국수|분모자|소스|케첩|마요네즈|머스터드|드레싱|간장|된장|고추장|쌈장|양념|소금|설탕|올리고당|물엿|꿀|시럽|식초|기름|식용유|카놀라유|올리브유|포도씨유|후추|고춧가루|고추가루|참깨|깨소금|카레|짜장|짬뽕|다시다|다시마|미역|통조림|스팸|육수|맛술|매실청|액젓|젓갈|어간장|쌀|잡곡|현미|보리|콩|팥|녹두|이스트|베이킹파우더|베이킹소다|젤라틴|한천|국물|가루|분말|생수|탄산수|잼|오일|참기름|들기름|들깨가루|미숫가루|선식|두부김치/],
@@ -2304,6 +2328,7 @@ window.MEAL_DASHBOARD = (function () {
 
   function cleanPasteName(s) {
     return String(s || "")
+      .replace(/^\s*(?:상품\s*이미지|이미지|사진|신선\s*보장|신선보장|쓱\s*배송|주간\s*배송|새벽\s*배송|무료\s*배송|특가|세일)\s+/g, " ")
       .replace(/\[[^\]]{1,16}\]/g, " ")                                   /* [로켓프레시] 같은 딱지 */
       .replace(/^\s*(?:\d{1,2}\s*[.)]|[-•·*])\s*/, " ")                  /* 1. 2) · 같은 목록 번호 */
       .replace(/\s*외\s*\d+\s*건/g, " ")                                  /* '외 3건' */
@@ -2334,6 +2359,7 @@ window.MEAL_DASHBOARD = (function () {
     if (!name || !/[가-힣A-Za-z]/.test(name) || !(val >= 100 && val <= 10000000)) return null;
     /* 주소·전화·안내 줄은 품목이 아니에요 (예: 서울시 노원구 동일로 1234) */
     if (PASTE_DROP.test(name) || PASTE_MILD.test(name) || PASTE_HEADER.test(name)) return null;
+    if (PASTE_NOISE.test(name)) return null;
     if (/(?:로|길|번지|층|호|동|읍|면)$/.test(name)) return null;
     return { name: name, price: val };
   }
@@ -2348,6 +2374,7 @@ window.MEAL_DASHBOARD = (function () {
     const out = [];
     const pushRow = function (name, price) {
       if (!name || !/[가-힣A-Za-z]/.test(name)) return null;
+      if (PASTE_NOISE.test(name)) return null;        /* '상품이미지' 같은 화면 글자 */
       const dup = out.some(function (r) { return r.name === name && r.price === price; });
       if (dup) return null;
       const row = { name: name, price: price, cat: guessCat(name) };
@@ -2379,6 +2406,22 @@ window.MEAL_DASHBOARD = (function () {
         .replace(/^\s*(?:\[[^\]]{1,16}\]\s*)+/, "")     /* [로켓프레시] 딱지는 떼고 봐요 */
         .replace(/\s+/g, " ").trim();
       if (!line) return;                                /* 빈 줄은 이름을 비우지 않아요 */
+      if (PASTE_NOISE.test(line)) return;                /* '상품이미지'·'신선보장' — 이름도 비우지 않아요 */
+      /* '판매가격17,053원 상품수량1개' — 품목명은 앞 줄에 있고 이 줄은 가격이에요 */
+      const labelled = pasteLabelledPrice(line);
+      if (labelled) {
+        const restName = labelled.rest ? cleanPasteName(labelled.rest) : "";
+        if (restName && /[가-힣A-Za-z]/.test(restName) && !pasteIsQty(restName) && !PASTE_NOISE.test(restName)) {
+          flush();
+          lastRow = pushRow(restName, labelled.price);
+          carry = null;
+          return;
+        }
+        if (pending) { numBuf = [labelled.price]; flush(); return; }
+        flush();
+        carry = null;
+        return;                                        /* 앞에 품목명 없이 온 합계·결제 줄은 품목이 아니에요 */
+      }
       if (PASTE_DROP.test(line) || pasteIsColumnHeader(line)) { flush(); carry = null; return; }
       if (pasteIsPlace(line)) { pending = ""; return; }         /* 매장 주소·위치 줄 */
       if (pasteIsStamp(line)) return;                            /* 날짜·시간 줄 */
@@ -2440,6 +2483,8 @@ window.MEAL_DASHBOARD = (function () {
         .replace(/\s+/g, " ").trim();
       if (!line) return;
       if (PASTE_DROP.test(line) || PASTE_MILD.test(line) || PASTE_HEADER.test(line)) return;
+      if (PASTE_NOISE.test(line)) return;
+      if (pasteLabelledPrice(line)) return;
       if (pasteIsColumnHeader(line) || pasteIsStamp(line) || pasteIsPlace(line)) return;
       if (!/[가-힣A-Za-z]/.test(line)) return;
       if (receiptScan(line).prices.length) return;
