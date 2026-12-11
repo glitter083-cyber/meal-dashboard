@@ -1441,7 +1441,27 @@ window.MEAL_DASHBOARD = (function () {
 
   /* ── 배너 ────────────────────────────────────────────────────────── */
   function renderBanner() {
-    const o = baseOrder();
+    /* 위쪽 요약은 이번 주 장보기 한 건을 보여 줘요.
+       기본 주문이 없으면(새로 시작한 화면) 방금 등록한 영수증·오프라인 장보기 중
+       가장 최근 기록을 요약으로 보여 줘요 — 등록하기 전에는 0원 · 0건 그대로예요. */
+    const base = baseOrder();
+    const baseHas = !!(Number(base.paid) || Number(base.count));
+    let o = base;
+    if (!baseHas) {
+      let latest = null;
+      allOrders().forEach(function (r) {
+        if (!Number(r.paid) && !Number(r.count)) return;
+        if (!latest || String(r.date || "") >= String(latest.date || "")) latest = r;
+      });
+      if (latest) {
+        o = {
+          paid: latest.paid, count: latest.count,
+          store: latest.store || "장보기", kind: latest.kind || "",
+          orderedAt: latest.date, orderedAtLabel: latest.label || latest.date,
+          deliveryTime: "", deliveryLabel: ""
+        };
+      }
+    }
     const today = todayISO();
     const hasOrder = !!(Number(o.paid) || Number(o.count));
     const when = !hasOrder
