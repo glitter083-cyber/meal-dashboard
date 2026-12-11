@@ -349,6 +349,8 @@
   }
   .wide-ghost:disabled{opacity:.45}
   .wide-ghost:active:not(:disabled){background:#F8F1E8}
+  .wide-ghost.danger{color:#B3402F;border-color:#E7C3B9;background:#FDF5F2}
+  .wide-ghost.danger:active:not(:disabled){background:#F7E7E1}
 
   /* ── 가계부 지표 카드 ──────────────────── */
   .metrics{padding:16px 16px 14px}
@@ -793,6 +795,7 @@
     <button class="order-import-btn" type="button" id="invImportBtn" data-act="paste-open">🧾 영수증으로 재고 등록
       <small>영수증을 촬영하거나 사진으로 불러오면 품목과 가격을 재고·가계부에 담아요</small>
     </button>
+    <button class="wide-ghost danger" type="button" id="invClearAll" data-act="inv-clear-all" disabled>🗑️ 재고 전체 삭제</button>
     <input class="search" id="invSearch" type="search" placeholder="재료 이름으로 찾기" autocomplete="off" aria-label="재료 검색">
     <div class="chips" id="invChips" role="group" aria-label="카테고리 필터"></div>
     <p class="count-line" id="invCount"></p>
@@ -1470,25 +1473,43 @@ window.MEAL_DASHBOARD = (function () {
           ? ((today === o.orderedAt && o.deliveryTime) ? ("오늘 " + o.deliveryTime + " 도착 예정") : (shortDate(o.orderedAt) + " " + o.deliveryLabel))
           : (shortDate(o.orderedAt) + " " + (o.store || "장보기")));
     const tune = !hasOrder ? "🧺" : ((today === o.orderedAt && o.deliveryTime) ? "🚚" : "🛒");
+    /* 상단 요약은 냉장고 재고와 이어져 있어요 — 재고 품목 수·구매비용·소진 금액을 그대로 써요.
+       재고가 비면 재고 연동 수치는 0으로 보이고, 가계부 기록은 가계부 탭에 그대로 남아요. */
+    const invList = inventoryAll();
+    const invCount = invList.length;
+    let invValue = 0, invSpent = 0;
+    invList.forEach(function (it) {
+      const v = Number(it.price) || 0;
+      invValue += v;
+      if (!invOwned(it.id)) invSpent += v;
+    });
+    const purgedValue = Number(state.purgedValue) || 0;
+    const spentAll = purgedValue + invSpent;          /* 소진비용 */
+    const costAll = invValue + purgedValue;           /* 총 구매비용 (냉장고 + 소진으로 남은 금액) */
+    const paidShow = invCount ? (Number(o.paid) || invValue) : 0;
     const stats = mealStats();
-    const c = costSummary();
-    const perMealTxt = c.perMealSpent != null
-      ? num(Math.round(c.perMealSpent)) + "원"
-      : num(Math.round(c.perMealPlan)) + "원";
-    const perMealKey = c.perMealSpent != null ? "끼니당 식대 (소진 " + c.doneMeals + "끼)" : "끼니당 식대 (계획)";
+    const perMeal = (spentAll > 0 && stats.done)
+      ? Math.round(spentAll / stats.done)
+      : Math.round(stats.total ? costAll / stats.total : 0);
+    const perMealTxt = num(perMeal) + "원";
+    const perMealKey = (spentAll > 0 && stats.done)
+      ? "끼니당 식대 (소진 " + stats.done + "끼)"
+      : "끼니당 식대 (계획)";
+    const whenText = invCount ? when : "냉장고가 비어 있어요 — 영수증으로 재고를 채워 보세요";
+    const tuneIcon = invCount ? tune : "🧺";
     document.getElementById("banner").innerHTML =
       '<div class="banner-top">' +
-        '<span class="pill">' + tune + " " + esc(when) + "</span>" +
+        '<span class="pill">' + tuneIcon + " " + esc(whenText) + "</span>" +
         '<span class="banner-week">' + esc(weekRange().label) + "</span>" +
       "</div>" +
       '<div class="banner-grid">' +
-        "<div><span class=\"k\">실결제 금액</span><b>" + num(o.paid) + "<span>원</span></b></div>" +
-        "<div><span class=\"k\">담은 품목</span><b>" + num(o.count) + "<span>건</span></b></div>" +
+        "<div><span class=\"k\">실결제 금액</span><b>" + num(paidShow) + "<span>원</span></b></div>" +
+        "<div><span class=\"k\">담은 품목</span><b>" + num(invCount) + "<span>건</span></b></div>" +
         "<div><span class=\"k\">이번 주 식단</span><b>" + num(stats.total) + "<span>끼</span></b></div>" +
       "</div>" +
       '<div class="banner-grid2">' +
-        "<div><span class=\"k\">총 구매비용</span><b>" + num(c.totalCost) + "<span>원</span></b></div>" +
-        "<div><span class=\"k\">소진비용</span><b>" + num(c.spent) + "<span>원</span></b></div>" +
+        "<div><span class=\"k\">총 구매비용</span><b>" + num(costAll) + "<span>원</span></b></div>" +
+        "<div><span class=\"k\">소진비용</span><b>" + num(spentAll) + "<span>원</span></b></div>" +
         "<div><span class=\"k\">" + perMealKey + "</span><b>" + perMealTxt + "</b></div>" +
       "</div>";
     document.getElementById("brandTitle").textContent = (weekRange().label || "") + " 식단 · 장보기";
@@ -1609,6 +1630,9 @@ window.MEAL_DASHBOARD = (function () {
     all.forEach(function (it) { if (invOwned(it.id)) owned++; });
     const c = costSummary();
 
+    const clearBtn = document.getElementById("invClearAll");
+    if (clearBtn) clearBtn.disabled = !all.length;
+
     const purgeBtn = document.getElementById("invPurge");
     if (purgeBtn) {
       purgeBtn.textContent = "🧹 소진 항목 지우기" + ((all.length - owned) ? " (" + (all.length - owned) + "개)" : "");
@@ -1620,6 +1644,11 @@ window.MEAL_DASHBOARD = (function () {
       " · 남은 재고 " + num(c.remaining) + "원" +
       (ui.invCat !== "all" || ui.invQuery.trim() || ui.favOnly ? " (표시 " + list.length + "개)" : "");
 
+    if (!all.length) {
+      document.getElementById("invList").innerHTML =
+        '<p class="empty">냉장고가 비어 있어요.<br>🧾 영수증으로 재고 등록을 누르거나 아래에서 재료를 추가해 보세요.</p>';
+      return;
+    }
     if (!list.length) {
       document.getElementById("invList").innerHTML =
         '<p class="empty">' + (ui.favOnly ? "아직 자주구매(★)로 표시한 재료가 없어요.<br>재료 옆의 ★를 눌러 등록해 보세요." : "찾는 재료가 없어요.<br>아래 입력창에서 바로 추가할 수 있어요.") + "</p>";
@@ -1670,6 +1699,25 @@ window.MEAL_DASHBOARD = (function () {
     saveState();
     renderAll();
     toast("소진 표시한 재료 " + ids.length + "개를 냉장고에서 지웠어요");
+    return ids.length;
+  }
+
+  /* ── 재고 전체 삭제 ────────────────────────────────────────────────
+     냉장고 목록만 비워요. 가계부 구매내역·주간 식단표·저장해 둔 기록은 그대로예요. */
+  function clearAllInventory() {
+    const all = inventoryAll();
+    if (!all.length) { toast("냉장고 재고가 이미 비어 있어요"); return 0; }
+    const msg = "냉장고 재고 " + all.length + "개를 모두 지울까요?\n"
+      + "가계부 구매내역과 주간 식단표는 그대로 남아요.";
+    if (window.confirm && !window.confirm(msg)) return 0;
+    const ids = all.map(function (it) { return it.id; });
+    state.purged = (state.purged || []).concat(ids);
+    state.custom = [];
+    state.favs = state.favs.filter(function (id) { return ids.indexOf(id) < 0; });
+    ids.forEach(function (id) { delete state.out[id]; });
+    saveState();
+    renderAll();
+    toast("냉장고 재고 " + ids.length + "개를 모두 지웠어요");
     return ids.length;
   }
 
@@ -2102,6 +2150,7 @@ window.MEAL_DASHBOARD = (function () {
     const v = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
     if (!v) return true;
     if (/^(?:수량|qty|주문\s*수량)\s*[:：]?\s*\d+/i.test(v)) return true;
+    if (/^(?:ea|pcs?|qty|단가|수량|금액|개수|중량|소계|합계|옵션|단|개)$/i.test(v)) return true;
     if (PASTE_SPEC.test(v)) return true;
     return PASTE_QTY.test(v);
   }
@@ -2127,49 +2176,131 @@ window.MEAL_DASHBOARD = (function () {
     return false;
   }
 
-  const CAT_WORDS = {
-    snack: ["과자", "스낵", "스넥", "쿠키", "사탕", "젤리", "초콜릿", "초코", "아이스크림", "빙과", "팝콘", "마시멜로", "케이크", "도넛", "와플", "참쌀", "선과", "사브레", "고래밥", "크리치오", "치킨맛", "새우깡", "포카칩", "감자칩", "음료", "주스", "탄산", "콜라", "사이다", "에이드", "마카롱", "푸딩", "양갱", "호떡", "빙수", "젤리", "파이", "약과", "한과"],
-    meat: ["한우", "소고기", "쇠고기", "돼지고기", "삼겹살", "삼겹", "목살", "앞다리", "차돌박이", "차돌", "불고기", "닭고기", "닭가슴살", "닭다리", "닭볶음탕", "닭", "계란", "달걀", "알찬란", "메추리알", "메추리", "오리", "베이컨", "소시지", "스팸", "참치", "연어", "고등어", "갈치", "조기", "새우", "오징어", "조개", "홍합", "안심", "등심", "갈비", "장조림", "치킨", "육", "햄", "비엔나", "떡갈비", "미트볼", "스테이크", "삼겹살", "수육"],
-    fresh: ["배추", "깻잎", "상추", "양배추", "무우", "감자", "고구마", "대파", "쪽파", "양파", "마늘", "생강", "당근", "버섯", "토마토", "방울", "오이", "무", "파", "배", "감", "애호박", "호박", "가지", "피망", "파프리카", "고추", "브로콜리", "시금치", "콩나물", "숙주", "미나리", "부추", "쑥갓", "청경채", "양상추", "샐러드", "케일", "두부", "순두부", "유부", "바나나", "사과", "과일", "채소", "야채", "귤", "감귤", "오렌지", "포도", "딸기", "수박", "참외", "복숭아", "자두", "키위", "망고", "블루베리", "레몬", "홍시", "석류", "체리", "아보카도", "샤인머스캣", "열무", "총각", "양배추", "미역귀", "연근", "우엉", "셀러리", "아스파라거스", "양송이", "새송이", "표고", "느타리", "팽이버섯", "청양", "자몽", "라임", "코코넛", "베리"],
-    pantry: ["라면", "짬뽕", "짜장", "카레", "우동", "국수", "소면", "당면", "파스타", "스파게티", "만두", "떡볶이", "떡", "김치", "단무지", "김", "미역", "다시마", "멸치", "간장", "된장", "고추장", "쌈장", "토장", "소금", "설탕", "식용유", "참기름", "들기름", "후추", "마요네즈", "머스터드", "케첩", "소스", "양념", "육수", "통조림", "우유", "치즈", "요거트", "요플레", "요구르트", "두유", "빵", "베이글", "버터", "가루", "분말", "전분", "쌀", "잡곡", "보리", "현미", "시리얼", "오트밀", "그래놀라", "초밥", "김밥", "반찬", "어묵", "맛살", "교자", "즉석밥", "햇반", "컵밥", "생수", "탄산수", "드레싱", "꿀", "잼", "시럽", "식초", "고춧가루", "참깨", "깨소금", "견과", "아몬드", "호두", "오일", "국물"]
+  /* ── 품목명 → 카테고리 ─────────────────────────────────────────────
+     앞에 있는 규칙이 먼저 이겨요. 그래서 '감자칩'·'빵가루'처럼 다른 카테고리와
+     겹치는 낱말을 위에 두고, '무'·'파'·'김'처럼 다른 낱말 속에 들어가기 쉬운
+     한 글자는 낱말 경계를 따져 맨 뒤에서 봐요. (쇼핑몰 상품명에 흔한 순서) */
+  const CAT_EXACT = {
+    "무": "fresh", "무우": "fresh", "배": "fresh", "감": "fresh", "파": "fresh", "대파": "fresh",
+    "김": "pantry", "계란": "meat", "달걀": "meat", "우유": "pantry", "두부": "fresh", "콩나물": "fresh",
+    "양파": "fresh", "마늘": "fresh", "사과": "fresh", "바나나": "fresh", "김치": "pantry", "라면": "pantry"
   };
-  const CAT_EXACT = { "무": "fresh", "배": "fresh", "감": "fresh", "파": "fresh", "김": "pantry", "계란": "meat", "달걀": "meat", "우유": "pantry", "두부": "fresh" };
+  const CAT_RULES = [
+    /* 1) 다른 카테고리 낱말과 겹치는 '간식' 품목을 먼저 */
+    ["snack", /감자칩|감자튀김|고구마칩|새우깡|고래밥|포카칩|양파링|뻥튀기|콘칩|나쵸|나초|도리토스|꼬깔콘|오레오|프링글스|초코파이|몽쉘|카스타드|후레쉬베리|마가렛트|빅파이|애플파이|호두파이|단팥파이|버터쿠키|호빵|찐빵|붕어빵|호떡|카스텔라|마들렌|크루아상|스콘|머핀|베이글|도넛|와플|마카롱|푸딩|양갱|약과|한과|브라우니|치즈케이크|아이스크림|빙수/],
+    /* 2) '간편'으로 먼저 걸러야 하는 겹침 낱말 (고추장·빵가루·딸기우유 등) */
+    ["pantry", /빵가루|튀김가루|부침가루|핫케이크가루|핫케익가루|카레가루|카레\s*분말|밀가루|전분|커피\s*믹스|우유|두유|요거트|요플레|요구르트|김치|깍두기|단무지|장아찌|고추장|고춧가루|고추가루|초고추장|고추기름|매실청|매실액|액젓|젓갈|떡갈비|함박|미트볼|만두|교자/],
+    /* 3) 간식 */
+    ["snack", /과자|스낵|스넥|쿠키|크래커|비스킷|사탕|캔디|젤리|초콜릿|초코|아이스크림|빙과|팝콘|마시멜로|케이크|와플|양갱|약과|한과|푸딩|마카롱|츄러스|브라우니|시리얼|콘플레이크|크리치오|그래놀라|오트밀|견과|아몬드|호두|땅콩|캐슈|피스타치오|곶감|건포도|주스|쥬스|음료|탄산|콜라|사이다|에이드|스무디|커피|카누|맥심|핫케이크|핫케익|팬케이크|빵|베이글|머핀|스콘|도넛|호떡|붕어빵|카스텔라|마들렌|녹차|홍차|보리차|유자차|둥굴레차|대추차|매실차|레몬차|자몽차|생강차|허브티|밀크티|버블티|이온음료|포카리스웨트|게토레이|환타|웰치스|델몬트|오렌지주스|코코아|핫초코|껌|캐러멜|찹쌀엿|호박엿/],
+    /* 4) 육류·계란·생선 */
+    ["meat", /소고기|쇠고기|한우|육우|돼지고기|돼지|돈육|삼겹살|삼겹|목살|앞다리|뒷다리|갈비|안심|등심|차돌박이|차돌|부채살|치마살|업진살|사태|양지|다짐육|간고기|불고기|수육|족발|보쌈|장조림|육회|스테이크|치킨|닭고기|닭가슴살|닭다리|닭볶음탕|닭|오리(?!지널)|훈제오리|계란|달걀|대란|특란|왕란|유정란|알찬란|동물복지란|구운란|훈제란|메추리알|메추리|생선|고등어|갈치|조기|연어|참치|명태|동태|대구|삼치|꽁치|임연수|가자미|병어|전어|숭어|광어|우럭|오징어|낙지|주꾸미|문어|새우|조개|홍합|굴비|전복|꽃게|대게|홍게|멸치|진미채|노가리|황태|북어|건새우|장어|미꾸라지|도미|방어|참돔|홍어|훈제연어/],
+    /* 5) 채소·두부·과일 */
+    ["fresh", /콩나물|숙주|양배추|배추|상추|깻잎|시금치|애호박|호박|양파|대파|쪽파|실파|마늘|감자|고구마|당근|오이|토마토|버섯|새송이|표고|느타리|양송이|팽이|두부|순두부|유부|나물|사과|바나나|귤|감귤|오렌지|한라봉|천혜향|레몬|라임|자몽|딸기|포도|샤인머스캣|거봉|블루베리|키위|망고|파인애플|수박|참외|멜론|복숭아|자두|체리|아보카도|석류|무화과|홍시|미나리|부추|쑥갓|청경채|양상추|샐러드|케일|근대|아욱|열무|총각무|얼갈이|냉이|달래|봄동|브로콜리|콜리플라워|파프리카|피망|고추|청양|연근|우엉|셀러리|아스파라거스|가지|옥수수|도라지|더덕|생강|고사리|취나물|시래기|무말랭이|풋고추|순무|비트|아티초크|로메인|치커리|라디치오|콜라비|비타민채|겨자채|참나물|두릅|깻순|베이비채소|샐러리|적상추|청상추/],
+    /* 6) 간편·양념·면류 */
+    ["pantry", /우유|두유|요거트|요플레|요구르트|치즈|버터|마가린|김치|깍두기|단무지|장아찌|햄|소시지|비엔나|베이컨|어묵|맛살|게맛살|만두|교자|떡|즉석밥|햇반|컵밥|밥|라면|국수|소면|중면|우동|칼국수|당면|파스타|스파게티|쫄면|냉면|막국수|메밀|비빔면|짜파게티|불닭|컵누들|사리|수제비|라멘|쌀국수|분모자|소스|케첩|마요네즈|머스터드|드레싱|간장|된장|고추장|쌈장|양념|소금|설탕|올리고당|물엿|꿀|시럽|식초|기름|식용유|카놀라유|올리브유|포도씨유|후추|고춧가루|고추가루|참깨|깨소금|카레|짜장|짬뽕|다시다|다시마|미역|통조림|스팸|육수|맛술|매실청|액젓|젓갈|어간장|쌀|잡곡|현미|보리|콩|팥|녹두|이스트|베이킹파우더|베이킹소다|젤라틴|한천|국물|가루|분말|생수|탄산수|잼|오일|참기름|들기름|들깨가루|미숫가루|선식|두부김치/],
+    /* 7) 한 글자·짧은 낱말 — 다른 낱말 속 글자에 걸리지 않게 낱말 경계를 따져요 */
+    ["fresh", /(?:^|[\s(\[{,·/+\-])무(?:\s|\(|\[|$|\d)/],
+    ["fresh", /(?:^|[\s(\[{,·/+\-])배(?:\s|\(|\[|$|\d)/],
+    ["fresh", /(?:^|[\s(\[{,·/+\-])파(?:\s|\(|\[|$|\d)/],
+    ["pantry", /(?:^|[\s(\[{,·/+\-])김(?:\s|\(|\[|$|\d|가루|밥|치|장|구이|전|튀각|부각|자반)/],
+    ["pantry", /(?:^|[\s(\[{,·/+\-])면(?:사리|\s|\(|\[|$|\d)/],
+    ["snack", /(?:^|[\s(\[{,·/+\-])엿(?:\s|\(|\[|$|\d)/]
+  ];
 
-  /* 품목명 → 카테고리 (가장 긴 키워드가 이김) */
+  /* 품목명 → 카테고리 (위 규칙부터 차례로 보고 처음 걸리는 것을 써요) */
   function guessCat(name) {
-    const s = String(name || "").trim();
+    const s = String(name || "").replace(/\s+/g, " ").trim();
     if (!s) return "pantry";
     if (CAT_EXACT[s]) return CAT_EXACT[s];
-    let best = null, bestLen = 0;
-    Object.keys(CAT_WORDS).forEach(function (cat) {
-      CAT_WORDS[cat].forEach(function (w) {
-        if (w.length > bestLen && s.indexOf(w) >= 0) { best = cat; bestLen = w.length; }
-      });
-    });
-    return best || "pantry";
+    for (let i = 0; i < CAT_RULES.length; i++) {
+      if (CAT_RULES[i][1].test(s)) return CAT_RULES[i][0];
+    }
+    return "pantry";
   }
 
-  /* 한 줄에서 금액 토큰 찾기 (수량·중량·날짜 표기는 제외) */
-  function pastePriceIn(seg) {
-    const tokens = String(seg).split(" ");
-    const cands = [];
-    tokens.forEach(function (t, i) {
-      const m = t.match(/^(?:[₩￦])?([0-9][0-9,\.]*)(원|₩|￦)?([^\s]*)$/);
-      if (!m) return;
-      const digits = m[1].replace(/,/g, "");
-      if (!/^[0-9]+$/.test(digits)) return;
-      const val = Number(digits);
-      if (!(val >= 100 && val <= 10000000)) return;
-      const tail = m[3] || "";
-      if (/^(g|kg|ml|l|개|구|입|팩|봉|매|장|미|병|캔|포|근|망|단|통|마리|컵|%|×|x)/i.test(tail)) return;
-      if (/^[-\/.]/.test(tail)) return;
-      cands.push({ idx: i, value: val, won: !!m[2] });
+  /* ── 금액·규격 읽기 ────────────────────────────────────────────────
+     영수증·OCR 글자는 숫자 표기가 흐트러져 오는 일이 많아요.
+     '2, 290' '2.290' '１２３' 같은 표기를 먼저 바로잡고 숫자를 읽어요. */
+  const PRICE_MIN = 100;          /* 이보다 작은 숫자는 수량으로 봐요 */
+  const PRICE_MAX = 10000000;
+  /* 숫자 뒤에 붙는 규격·수량 단위 — 금액이 아니라 이름에 붙일 표기 */
+  const PRICE_UNIT = /^(?:g|kg|mg|ml|l|cm|리터|cc|개|구|입|팩|봉|봉지|병|캔|포|매|장|근|망|단|통|마리|컵|박스|세트|미|첩|알|인분|팩입|매입|개입|%|ea|pcs?)$/i;
+
+  /* OCR이 흐트러뜨린 숫자 표기를 바로잡아요 */
+  function receiptTidy(raw) {
+    let s = String(raw == null ? "" : raw)
+      .replace(/\u00a0/g, " ")
+      .replace(/[\u200b\u200c\u200d\u200e\u200f\ufeff]/g, "")
+      .replace(/[\uff10-\uff19]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/\uff0c/g, ",").replace(/\uff0e/g, ".")
+      .replace(/\u3000/g, " ")
+      .replace(/[₩￦]/g, " ");
+    /* 쉼표 뒤에 공백이 낀 천 단위: 2, 290 → 2,290 */
+    for (let i = 0; i < 3; i++) s = s.replace(/(\d)\s*,\s*(\d{3})(?!\d)/g, "$1,$2");
+    /* 쉼표가 마침표로 잘못 읽힌 천 단위: 2.290 → 2,290 (1.8kg 같은 소수는 그대로) */
+    s = s.replace(/(\d{1,3})\.(\d{3})(?!\d)/g, "$1,$2");
+    /* 숫자를 괄호로 감싼 표기: (1,833) → 1,833 */
+    s = s.replace(/[(\[]\s*(\d[\d,\.]*)\s*원?\s*[)\]]/g, " $1 ");
+    return s;
+  }
+
+  /* 한 조각(공백으로 나뉜 토큰)에서 숫자와 뒤에 붙은 단위를 읽어요.
+     num = 금액 후보 · spec = 1.8kg·30구 같은 규격 · float = 소수 */
+  function receiptNumber(tok) {
+    let t = String(tok == null ? "" : tok).trim();
+    if (!t) return null;
+    t = t.replace(/^[₩￦]/, "").replace(/^["'`(\[]+/, "");
+    const m = t.match(/^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(.*)$/);
+    if (!m) return null;
+    let tail = m[3] || "";
+    const won = /^원/.test(tail) || /[₩￦]/.test(tail);
+    const rest = tail.replace(/^원/, "");
+    const unitHead = (rest.match(/^[A-Za-z가-힣%]+/) || [""])[0];
+    const other = rest.replace(/[\s,.\-+*/()\[\]{}'"`~|:;]/g, "");
+    const value = Number(String(m[1]).replace(/,/g, "") + (m[2] || ""));
+    if (!isFinite(value)) return null;
+    if (unitHead && PRICE_UNIT.test(unitHead)) return { kind: "spec", value: value, text: tok };
+    if (other) return null;                        /* 금액인지 확실치 않은 조각은 버려요 */
+    if (m[2]) return { kind: "float", value: value, text: tok };
+    return { kind: "num", value: value, won: won, text: tok };
+  }
+
+  /* 한 줄에서 금액 후보와 규격 표기를 뽑아요 */
+  function receiptScan(line) {
+    const tokens = String(line || "").split(/\s+/).filter(Boolean);
+    const prices = [], specs = [];
+    tokens.forEach(function (tok, i) {
+      const info = receiptNumber(tok);
+      if (!info) return;
+      if (info.kind === "spec") { specs.push({ idx: i, text: tok }); return; }
+      if (info.kind !== "num") return;                          /* 1.8 같은 소수 */
+      if (info.value < PRICE_MIN || info.value > PRICE_MAX) return;   /* 1·2 같은 수량 */
+      prices.push({ idx: i, value: info.value, won: !!info.won });
     });
-    if (!cands.length) return null;
-    let chosen = null;
-    cands.forEach(function (c) { if (c.won) chosen = c; });
-    if (!chosen) chosen = cands[cands.length - 1];
-    return chosen;
+    return { tokens: tokens, prices: prices, specs: specs };
+  }
+
+  /* 이름 줄에서 금액·수량 숫자를 떼고 규격(1.8kg·30구)만 남겨요 */
+  function receiptNameOf(line, scan, priceIdx) {
+    const keep = [];
+    scan.tokens.forEach(function (tok, i) {
+      if (i === priceIdx) return;
+      const info = receiptNumber(tok);
+      if (info && info.kind !== "spec") return;
+      keep.push(tok);
+    });
+    return cleanPasteName(keep.join(" "));
+  }
+
+  /* 표 머리말 줄('품목 단가 수량 금액')인지 */
+  function pasteIsColumnHeader(line) {
+    const s = String(line || "").replace(/\s+/g, " ").trim();
+    if (!s) return false;
+    const words = s.split(" ").filter(Boolean);
+    if (words.length < 2) return false;
+    return words.every(function (w) {
+      return /^(?:품목|품목명|상품|상품명|품명|단가|수량|금액|합계|일자|날짜|번호|no\.?|항목|내역|비고|코드|바코드|구분|수량\(개\)|단가\(원\)|금액\(원\))$/i.test(w);
+    });
   }
 
   function cleanPasteName(s) {
@@ -2210,50 +2341,91 @@ window.MEAL_DASHBOARD = (function () {
 
   /* 붙여넣은 글 → [{name, cat, price}]
      · 줄바꿈·탭·' / '·' | '·쉼표로 나눈 입력을 모두 받아요.
-     · 이름과 금액이 위아래 줄로 나뉜 주문내역은 앞 줄의 이름을 기억해 붙여요. */
+     · 한 줄에 [품목명 · 단가 · 수량 · 금액]이 함께 오면 가장 오른쪽 금액을 써요.
+     · 이름과 금액이 위아래 줄로 나뉜 주문내역은 앞 줄의 이름을 기억해 붙여요.
+     · 숫자만 있는 줄은 앞서 나온 이름의 금액으로 붙여요 ('수량 1' 같은 줄은 건너뛰고
+       기다리던 이름을 지우지 않아요). */
   function parseOrderText(raw) {
     const out = [];
     const pushRow = function (name, price) {
-      if (!name || !/[가-힣A-Za-z]/.test(name)) return;
+      if (!name || !/[가-힣A-Za-z]/.test(name)) return null;
       const dup = out.some(function (r) { return r.name === name && r.price === price; });
-      if (dup) return;
-      out.push({ name: name, price: price, cat: guessCat(name) });
+      if (dup) return null;
+      const row = { name: name, price: price, cat: guessCat(name) };
+      out.push(row);
+      return row;
     };
-    const text = String(raw == null ? "" : raw)
-      .replace(/\u00a0/g, " ")
-      .replace(/[\u200b\u200e\u200f]/g, "");
+    const text = receiptTidy(raw);
     const segs = text.split(/\r?\n|\t|\s+\/\s+|\s+\|\s+|\s*[;；]\s*|\s*,\s*(?![0-9])/);
-    let pending = "";
+    let pending = "";        /* 금액 없이 이름만 나온 줄 */
+    let numBuf = [];         /* 이름 뒤에 숫자만 나온 줄들의 금액 후보 */
+    let lastRow = null;      /* 방금 넣은 줄 — 뒤따르는 숫자 줄로 금액을 고칠 수 있어요 */
+    let carry = null;        /* 숫자가 먼저, 이름이 뒤에 나오는 배열 */
+
+    const flush = function () {
+      const price = numBuf.length ? numBuf[numBuf.length - 1] : null;
+      const name = pending;
+      const prev = lastRow;
+      numBuf = [];
+      pending = "";
+      lastRow = null;
+      if (price == null) return;
+      if (name) { lastRow = pushRow(name, price); return; }
+      if (prev && price > prev.price && price <= prev.price * 20) { prev.price = price; return; }
+      if (!prev) carry = price;
+    };
+
     segs.forEach(function (seg) {
       const line = String(seg)
         .replace(/^\s*(?:\[[^\]]{1,16}\]\s*)+/, "")     /* [로켓프레시] 딱지는 떼고 봐요 */
         .replace(/\s+/g, " ").trim();
-      if (!line) { pending = ""; return; }
-      if (PASTE_DROP.test(line)) { pending = ""; return; }
-      if (pasteIsPlace(line)) { pending = ""; return; }        /* 매장 주소·위치 줄 */
-      const pick = pastePriceIn(line);
-      if (!pick) {
-        const glued = pastePriceAtEnd(line);             /* 두부2,290원 처럼 금액이 붙은 줄 */
-        if (glued) { pending = ""; pushRow(glued.name, glued.price); return; }
-        if (PASTE_MILD.test(line) || PASTE_HEADER.test(line) || pasteIsStamp(line)) { pending = ""; return; }
-        const only = cleanPasteName(line);
-        if (!only) { pending = ""; return; }
-        if (PASTE_SPEC.test(only)) {                        /* '700g' '30구'는 앞 이름에 붙여요 */
-          if (pending && pending.length + only.length <= 60) pending = pending + " " + only;
-          return;
-        }
-        if (pasteIsQty(only) || !/[가-힣A-Za-z]/.test(only) || only.length > 60) { pending = ""; return; }
-        pending = only;
+      if (!line) return;                                /* 빈 줄은 이름을 비우지 않아요 */
+      if (PASTE_DROP.test(line) || pasteIsColumnHeader(line)) { flush(); carry = null; return; }
+      if (pasteIsPlace(line)) { pending = ""; return; }         /* 매장 주소·위치 줄 */
+      if (pasteIsStamp(line)) return;                            /* 날짜·시간 줄 */
+
+      const scan = receiptScan(line);
+
+      if (!/[가-힣A-Za-z]/.test(line)) {
+        /* 숫자만 있는 줄 — 앞서 나온 이름의 단가·수량·금액 줄이에요 */
+        scan.prices.forEach(function (p) { numBuf.push(p.value); });
         return;
       }
-      const parts = line.split(" ");
-      const nameRaw = cleanPasteName(parts.filter(function (t, i) { return i !== pick.idx; }).join(" "));
-      let name = nameRaw;
-      if (!name || pasteIsQty(name) || !/[가-힣A-Za-z]/.test(name)) name = "";
-      if (!name) name = pending;
-      pending = "";
-      pushRow(name, pick.value);
+
+      if (scan.prices.length) {
+        const pick = scan.prices[scan.prices.length - 1];        /* 가장 오른쪽 = 합계 금액 */
+        let fromLine = receiptNameOf(line, scan, pick.idx);
+        if (fromLine && (pasteIsQty(fromLine) || PASTE_DROP.test(fromLine) ||
+            PASTE_MILD.test(fromLine) || PASTE_HEADER.test(fromLine))) fromLine = "";
+        const carried = pending;
+        flush();
+        const name = fromLine || carried;
+        lastRow = pushRow(name, pick.value);
+        return;
+      }
+
+      /* 금액이 없는 줄 */
+      const glued = pastePriceAtEnd(line);               /* 두부2,290원 처럼 금액이 붙은 줄 */
+      if (glued) { flush(); carry = null; lastRow = pushRow(glued.name, glued.price); return; }
+      if (PASTE_MILD.test(line) || PASTE_HEADER.test(line)) return;   /* '수량 1' — 이름은 그대로 둬요 */
+      const only = cleanPasteName(line);
+      if (!only) return;
+      if (PASTE_SPEC.test(only) || pasteIsQty(only)) {
+        /* '700g' '30구'는 앞 이름에 붙이고, '수량 1'은 무시해요 */
+        if (pending && PASTE_SPEC.test(only) && pending.length + only.length <= 60) pending = pending + " " + only;
+        return;
+      }
+      if (!/[가-힣A-Za-z]/.test(only) || only.length > 60) return;
+      const hadNums = numBuf.length > 0;
+      flush();
+      if (hadNums && carry != null) {                    /* 숫자가 먼저, 이름이 뒤에 온 배열 */
+        lastRow = pushRow(only, carry);
+        carry = null;
+        return;
+      }
+      pending = only;
     });
+    flush();
     return out;
   }
 
@@ -2261,21 +2433,21 @@ window.MEAL_DASHBOARD = (function () {
      (금액은 0원으로 띄우고 표에서 눌러 고칠 수 있게) */
   function parseNameOnlyText(raw) {
     const out = [];
-    const segs = String(raw == null ? "" : raw)
-      .replace(/\u00a0/g, " ")
-      .replace(/[\u200b\u200e\u200f]/g, "")
+    const segs = receiptTidy(raw)
       .split(/\r?\n|\t|\s+\/\s+|\s+\|\s+|\s*[;；]\s*|\s*,\s*(?![0-9])/);
     segs.forEach(function (seg) {
       const line = String(seg)
         .replace(/^\s*(?:\[[^\]]{1,16}\]\s*)+/, "")
         .replace(/\s+/g, " ").trim();
       if (!line) return;
-      if (PASTE_DROP.test(line) || PASTE_MILD.test(line) || PASTE_HEADER.test(line) || pasteIsStamp(line)) return;
-      if (pasteIsPlace(line)) return;
-      if (pastePriceIn(line) || pastePriceAtEnd(line)) return;
+      if (PASTE_DROP.test(line) || PASTE_MILD.test(line) || PASTE_HEADER.test(line)) return;
+      if (pasteIsColumnHeader(line) || pasteIsStamp(line) || pasteIsPlace(line)) return;
+      if (!/[가-힣A-Za-z]/.test(line)) return;
+      if (receiptScan(line).prices.length) return;
       if (PASTE_SPEC.test(line) || pasteIsQty(line)) return;
       const name = cleanPasteName(line);
-      if (!name || name.length < 2 || name.length > 40) return;
+      if (!name || name.length > 40) return;
+      if (name.length < 2 && !CAT_EXACT[name]) return;
       if (!/[가-힣A-Za-z]/.test(name)) return;
       if (out.indexOf(name) >= 0) return;
       out.push(name);
@@ -3414,6 +3586,7 @@ window.MEAL_DASHBOARD = (function () {
       startNewWeek(act.replace("week-", ""), inp ? inp.value : "");
     }
     else if (act === "inv-purge") { purgeDepleted(); }
+    else if (act === "inv-clear-all") { clearAllInventory(); }
     else if (act === "sync-open") { cloudOpen(); }
     else if (act === "sync-close") { cloudClose(); }
     else if (act === "sync-mode") { cloudSetForm(el.getAttribute("data-mode")); }
@@ -4110,6 +4283,7 @@ window.MEAL_DASHBOARD = (function () {
     guessCat: guessCat,
     pasteParse: pasteParse,
     addPasteAll: addPasteAll,
+    clearAllInventory: clearAllInventory,
     pasteRows: function () { return pasteRows; },
     readReceiptPhoto: readReceiptPhoto,
     pasteFromClipboard: pasteFromClipboard,
