@@ -2558,7 +2558,7 @@ window.MEAL_DASHBOARD = (function () {
       let total = 0;
       pasteRows.forEach(function (r) { total += Number(r.price) || 0; });
       if (pasteNameOnly) {
-        setStatus("pasteStatus", pasteRows.length + "건을 찾았어요. 금액은 0원으로 두었으니 금액 진을 눌러 채운 뒤 아래 버튼을 눌러 주세요.", true);
+        setStatus("pasteStatus", pasteRows.length + "건을 찾았어요. 금액은 0원으로 두었으니 금액 칸을 눌러 채운 뒤 아래 버튼을 눌러 주세요.", true);
       } else {
         setStatus("pasteStatus", pasteRows.length + "건을 찾았어요 (합계 " + num(total) + "원). 확인한 뒤 아래 버튼을 누르면 재고·가계부에 들어가요.", true);
       }
