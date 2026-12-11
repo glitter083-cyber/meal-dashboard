@@ -553,6 +553,17 @@
   }
   .order-import-btn:active{background:#F8F1E8}
   .order-import-btn small{font-size:11px;font-weight:600;color:var(--ink3);line-height:1.45;word-break:keep-all}
+  /* ── 🧾 영수증 시트 · 등록 방법 전환 ── */
+  .paste-modes{display:flex;gap:6px;margin-top:14px;padding:4px;background:#F6EEE4;border-radius:999px}
+  .paste-mode{
+    flex:1 1 0;min-width:0;padding:10px 4px;border-radius:999px;border:0;background:transparent;
+    color:var(--ink2);font-size:12.5px;font-weight:800;font-family:inherit;letter-spacing:-.01em;
+  }
+  .paste-mode.on{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(74,54,39,.10)}
+  .paste-pane{display:none}
+  .paste-pane.on{display:block}
+  .paste-manual .add-form{background:#fff;border-style:solid;margin-bottom:2px}
+  .paste-manual .data-status{margin-top:9px}
   /* ── 🧾 영수증 사진 촬영·불러오기 ── */
   .receipt-shot-row{display:flex;gap:7px;margin-top:2px}
   .receipt-shot{
@@ -866,29 +877,8 @@
 
   <!-- 가계부 · 기록 -->
   <section class="panel" id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger">
-    <button class="order-import-btn" type="button" id="ledgerImportBtn" data-act="paste-open">🧾 영수증으로 장보기 등록
-      <small>영수증 사진이나 붙여넣은 내역에서 품목·가격을 찾아 가계부와 재고에 담아요</small>
-    </button>
     <div class="card metrics" id="ledgerMetrics"></div>
-
-    <div class="sec-title"><h2>✍️ 오프라인 장보기 추가</h2><span>마트·시장에서 산 것</span></div>
-    <form class="add-form" id="offForm" style="margin-top:0">
-      <div class="row">
-        <input class="fld" id="offDate" type="date" aria-label="구매 날짜">
-        <input class="fld" id="offStore" type="text" placeholder="구매처 (동네마트, 시장 등)" aria-label="구매처">
-      </div>
-      <input class="fld" id="offName" type="text" placeholder="품목명 (예: 양파 3망)" aria-label="품목명">
-      <div class="row">
-        <select id="offCat" class="grow" aria-label="카테고리"></select>
-        <input class="fld grow" id="offPrice" type="number" inputmode="numeric" min="0" placeholder="금액(원)" aria-label="금액">
-        <input class="fld" id="offQty" type="number" inputmode="numeric" min="1" value="1" aria-label="수량">
-      </div>
-      <label class="small" style="display:flex;align-items:center;gap:7px;color:var(--ink2);font-weight:600">
-        <input type="checkbox" id="offSkipDup" checked style="width:17px;height:17px;accent-color:var(--accent)">
-        냉장고에 같은 이름의 재료가 있으면 새로 추가하지 않기
-      </label>
-      <button type="submit" style="align-self:flex-end">장보기 내역에 추가</button>
-    </form>
+    <p class="plan-hint">새 장보기를 넣으려면 <b>냉장고 재고</b> 탭의 🧾 영수증으로 재고 등록을 눌러 주세요 · 영수증 사진·글자와 오프라인 직접 입력을 한 창에서 할 수 있어요</p>
 
     <div class="sec-title"><h2>🧾 구매내역</h2><span id="ordersCount"></span></div>
     <div class="card" id="ordersCard" style="padding:4px 14px 8px"></div>
@@ -942,12 +932,18 @@
   <div class="plan-backdrop" data-act="paste-close"></div>
   <div class="plan-card paste-card" id="pasteSheet" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
     <div class="plan-grip"></div>
-    <p class="plan-title" id="pasteTitle">🧾 영수증으로 장보기 등록</p>
+    <p class="plan-title" id="pasteTitle">🧾 영수증으로 재고 등록</p>
     <p class="plan-sub">
-      영수증을 촬영하거나 사진으로 불러오면 <b>품목명과 가격</b>을 읽어요.
-      판독 결과를 확인한 뒤 적용하면 <b>냉장고 재고와 가계부</b>에 함께 저장돼요.
+      영수증 사진·글자로 넣거나, 마트에서 산 것을 <b>직접 적어</b> 넣을 수 있어요.
+      어느 쪽이든 <b>냉장고 재고와 가계부</b>에 함께 저장돼요.
     </p>
 
+    <div class="paste-modes" role="group" aria-label="등록 방법">
+      <button class="paste-mode on" type="button" id="pasteModeReceipt" data-act="paste-mode" data-mode="receipt" aria-pressed="true">🧾 영수증 사진·글자</button>
+      <button class="paste-mode" type="button" id="pasteModeManual" data-act="paste-mode" data-mode="manual" aria-pressed="false">✍️ 직접 입력 (오프라인)</button>
+    </div>
+
+    <div class="paste-pane on" id="pastePaneReceipt">
     <p class="paste-step">1 · 주문 날짜</p>
     <div class="paste-daterow">
       <input type="date" id="pasteDate" aria-label="주문 날짜">
@@ -996,6 +992,33 @@ TEL 02-123-4567
       <button class="plan-cancel" type="button" data-act="paste-close">닫기</button>
     </div>
     <p class="plan-note">적용하면 냉장고 재고와 가계부(전체 구매 합계)가 갱신되고, 창은 자동으로 닫혀요.</p>
+    </div>
+
+    <div class="paste-pane paste-manual" id="pastePaneManual">
+      <p class="paste-step">마트·시장에서 산 것 직접 적기</p>
+      <form class="add-form" id="offForm" style="margin-top:0">
+        <div class="row">
+          <input class="fld" id="offDate" type="date" aria-label="구매 날짜">
+          <input class="fld" id="offStore" type="text" placeholder="구매처 (동네마트, 시장 등)" aria-label="구매처">
+        </div>
+        <input class="fld" id="offName" type="text" placeholder="품목명 (예: 양파 3망)" aria-label="품목명">
+        <div class="row">
+          <select id="offCat" class="grow" aria-label="카테고리"></select>
+          <input class="fld grow" id="offPrice" type="number" inputmode="numeric" min="0" placeholder="금액(원)" aria-label="금액">
+          <input class="fld" id="offQty" type="number" inputmode="numeric" min="1" value="1" aria-label="수량">
+        </div>
+        <label class="small" style="display:flex;align-items:center;gap:7px;color:var(--ink2);font-weight:600">
+          <input type="checkbox" id="offSkipDup" checked style="width:17px;height:17px;accent-color:var(--accent)">
+          냉장고에 같은 이름의 재료가 있으면 새로 추가하지 않기
+        </label>
+        <button type="submit" style="align-self:flex-end">장보기 내역에 추가</button>
+      </form>
+      <p class="data-status" id="offStatus" role="status"></p>
+      <div class="plan-actions">
+        <button class="plan-cancel" type="button" data-act="paste-close">닫기</button>
+      </div>
+      <p class="plan-note">넣으면 냉장고 재고와 가계부 구매내역·요약에 바로 반영돼요. 여러 개면 이어서 하나씩 넣어도 돼요.</p>
+    </div>
   </div>
 </div>
 
@@ -1090,8 +1113,9 @@ TEL 02-123-4567
    - 체크 상태·직접 고친 식단(끼니별 ✏️ 수정)·직접 추가 항목·오프라인 장보기·가져온 주문은
      localStorage에 저장됩니다.
    - 새 장보기 내역으로 갈아끼우는 방법은 세 가지입니다.
-     0) [냉장고 재고]·[가계부] 탭 → 🧾 영수증으로 재고 등록
-        (영수증 사진 판독 · 글자 붙여넣기 → 품목명·가격·분류 자동 인식)
+     0) [냉장고 재고] 탭 → 🧾 영수증으로 재고 등록
+        (영수증 사진 판독 · 글자 붙여넣기 → 품목명·가격·분류 자동 인식,
+         같은 창의 ✍️ 직접 입력으로 마트에서 산 것도 직접 적어 넣기)
      2) [가계부] 탭 → 📂 저장한 기록 불러오기 (동동이가 보내 준 기록 파일)
      3) 아래 INITIAL_DATA를 직접 고치고 version을 새 날짜로 바꾼 뒤 [↺ 초기화]
    ========================================================================= */
@@ -2554,12 +2578,37 @@ window.MEAL_DASHBOARD = (function () {
     if (el.parentNode && el.parentNode.classList) el.parentNode.classList.toggle("off", !row.on);
     updatePasteAddLabel();
   }
+  /* 등록 방법 전환 — 영수증(사진·글자) ↔ 마트에서 산 것 직접 입력 */
+  function setPasteMode(mode) {
+    const m = mode === "manual" ? "manual" : "receipt";
+    ui.pasteMode = m;
+    const rBtn = document.getElementById("pasteModeReceipt");
+    const mBtn = document.getElementById("pasteModeManual");
+    if (rBtn) {
+      rBtn.className = "paste-mode" + (m === "receipt" ? " on" : "");
+      rBtn.setAttribute("aria-pressed", m === "receipt" ? "true" : "false");
+    }
+    if (mBtn) {
+      mBtn.className = "paste-mode" + (m === "manual" ? " on" : "");
+      mBtn.setAttribute("aria-pressed", m === "manual" ? "true" : "false");
+    }
+    const rPane = document.getElementById("pastePaneReceipt");
+    const mPane = document.getElementById("pastePaneManual");
+    if (rPane) rPane.className = "paste-pane" + (m === "receipt" ? " on" : "");
+    if (mPane) mPane.className = "paste-pane paste-manual" + (m === "manual" ? " on" : "");
+    const sheet = document.getElementById("pasteSheet");
+    if (sheet) { try { sheet.scrollTop = 0; } catch (e) { /* 스크롤 불가 시 무시 */ } }
+    return m;
+  }
   function openPasteSheet() {
     const ov = document.getElementById("pasteOverlay");
     if (ov) { ov.classList.add("on"); ov.setAttribute("aria-hidden", "false"); }
     const sheet = document.getElementById("pasteSheet");
     if (sheet) { try { sheet.scrollTop = 0; } catch (e) { /* 스크롤 불가 시 무시 */ } }
     ui.pasteOpen = true;
+    ui.offCount = 0;                    /* 이번에 연 창에서 직접 입력으로 담은 개수 */
+    setStatus("offStatus", "", true);
+    setPasteMode("receipt");            /* 열 때는 늘 영수증 화면부터 보여요 */
     if (document.body && document.body.style) document.body.style.overflow = "hidden";
     const dateEl = document.getElementById("pasteDate");
     if (dateEl && !dateEl.value) dateEl.value = todayISO();
@@ -3617,6 +3666,7 @@ window.MEAL_DASHBOARD = (function () {
     else if (act === "receipt-gallery") { const gi = document.getElementById("receiptGalleryInput"); if (gi) gi.click(); }
     else if (act === "paste-store") { setPasteStore(el.getAttribute("data-store")); }
     else if (act === "paste-example") { togglePasteExample(); }
+    else if (act === "paste-mode") { setPasteMode(el.getAttribute("data-mode")); }
     else if (act === "paste-preview") { pasteParse(); }
     else if (act === "paste-add") { addPasteAll(); }
     else if (act === "paste-del") { delPasteRow(Number(el.getAttribute("data-idx"))); }
@@ -3697,7 +3747,7 @@ window.MEAL_DASHBOARD = (function () {
         const name = document.getElementById("offName").value.trim();
         const price = Math.round(Number(document.getElementById("offPrice").value) || 0);
         if (!name || price <= 0) {
-          setStatus("importStatus", "품목명과 금액을 입력하면 오프라인 장보기에 추가돼요.", false);
+          setStatus("offStatus", "품목명과 금액을 넣으면 장보기 내역에 담겨요.", false);
           return;
         }
         const rec = {
@@ -3711,7 +3761,12 @@ window.MEAL_DASHBOARD = (function () {
         document.getElementById("offName").value = "";
         document.getElementById("offPrice").value = "";
         document.getElementById("offQty").value = "1";
-        setStatus("importStatus", "오프라인 장보기를 추가했어요 · " + esc(rec.name) + " " + num(rec.price) + "원" + (added ? " · 냉장고에도 추가" : " · 이미 재고에 있어 냉장고는 그대로"), true);
+        ui.offCount = (Number(ui.offCount) || 0) + 1;
+        setStatus("offStatus",
+          (ui.offCount > 1 ? "이 창에서 " + ui.offCount + "개째 · " : "") +
+          esc(rec.name) + " " + num(rec.price) + "원을 넣었어요" +
+          (added ? " · 냉장고에도 담았어요" : " · 이미 재고에 있어 냉장고는 그대로"), true);
+        toast("장보기 내역에 " + rec.name + " " + num(rec.price) + "원을 넣었어요");
       });
     }
     const fileInput = document.getElementById("importFile");
